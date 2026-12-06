@@ -1,0 +1,21 @@
+#!/bin/sh
+# pre-push hook: run the local CI suite before any push.
+#
+# Install once with:
+#     git config core.hooksPath .githooks
+#
+# Bypass in an emergency (not recommended):
+#     git push --no-verify
+
+echo "pre-push: running local CI..."
+python scripts/ci.py
+status=$?
+
+if [ $status -ne 0 ]; then
+    echo ""
+    echo "pre-push: CI FAILED — push aborted."
+    echo "Fix the issues and try again, or bypass with: git push --no-verify"
+    exit 1
+fi
+
+exit 0
