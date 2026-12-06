@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillguard"
+version = "1.0.0"
+description = "Security & quality auditor for Agent Skills (SKILL.md packages)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "skillguard contributors" }]
+keywords = [
+    "agent-skills",
+    "skill",
+    "skill.md",
+    "security",
+    "audit",
+    "linter",
+    "prompt-injection",
+    "secrets",
+    "cli",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+yaml = ["PyYAML>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/shmilycore/skillguard"
+Documentation = "https://github.com/shmilycore/skillguard#readme"
+Issues = "https://github.com/shmilycore/skillguard/issues"
+Changelog = "https://github.com/shmilycore/skillguard/blob/main/CHANGELOG.md"
+
+[project.scripts]
+skillguard = "skillguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["skillguard*"]
+
+[tool.setuptools.package-data]
+skillguard = ["py.typed"]
