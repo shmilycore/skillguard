@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-06
+
+### Fixed
+
+- The built-in (no-PyYAML) frontmatter parser silently accepted malformed inline
+  collections such as `foo: [unclosed`, while the PyYAML path raised. Both paths
+  now raise `FrontmatterError`. This only surfaced on CI, where PyYAML is not
+  installed.
+- CI: pinned the Python 3.9 matrix cell to `ubuntu-22.04`. `ubuntu-latest`
+  (Ubuntu 26.04) no longer ships a Python 3.9 build since 3.9 reached EOL.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
@@ -20,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in fallback frontmatter parser for environments without PyYAML.
 - Secret redaction in all report formats.
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
-- 65 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
+- 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
+[1.0.1]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0
