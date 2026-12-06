@@ -1,0 +1,194 @@
+# skillguard
+
+**Security & quality auditor for Agent Skills (`SKILL.md` packages).**
+
+[![CI](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml/badge.svg)](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0%20required-brightgreen.svg)](pyproject.toml)
+
+> 中文说明见 **[README.zh-CN.md](README.zh-CN.md)**.
+
+Agent Skills — reusable `SKILL.md` packages understood by Claude Code, Codex CLI, Cursor, Gemini CLI, WorkBuddy and 70+ other agents — exploded in 2026. So did the problems that come with shipping executable instructions as text:
+
+- A large-scale 2026 audit of public skill registries found **credential leakage in ~3% of published skills**, and **~76% of those leaks only become visible when you read the natural-language description *and* the code together**.
+- Skill text is loaded into an agent's context as *trusted* instructions. A single hidden phrase ("ignore previous instructions…") turns a skill into an attack vehicle.
+- Pure secret scanners (gitleaks, trufflehog) look at code. They do not understand `allowed-tools`, skill descriptions, or "this skill is read-only" claims.
+
+`skillguard` is a small, local, zero-dependency CLI that closes that gap.
+
+---
+
+## What it checks
+
+| ID | Category | Severity | What it catches |
+|----|----------|----------|-----------------|
+| `SGR001` | structure | critical | `SKILL.md` missing |
+| `SGR002` | structure | high | Missing / broken YAML frontmatter |
+| `SGR003` | structure | high | Required `name` / `description` fields |
+| `SGR004` | structure | medium | Vague or placeholder descriptions |
+| `SGR005` | structure | low | `name` does not match the directory |
+| `SGR006` | structure | medium | Empty / trivial instruction body |
+| `SEC001` | security | critical | Hard-coded credentials (AWS, GitHub, Slack, OpenAI-style, Stripe, JWT, private keys, DB URLs, generic passwords/tokens) |
+| `SEC002` | security | high | Committed `.env` files |
+| `SEC003` | security | high | Dangerous shell commands (`rm -rf /`, `curl \| sh`, reverse shells, fork bombs, raw disk writes, `chmod 777`, …) |
+| `SEC004` | security | medium | Unpinned remote installs (`pip install foo`, `npm i -g bar`) |
+| `SEC005` | security | high | Prompt-injection patterns (instruction override, "hide from user", system impersonation, data exfiltration, known exfil endpoints, jailbreak markers) |
+| `SEC006` | security | medium | Hidden / bidi-control characters (zero-width, RTL overrides) used to conceal instructions |
+| `SEC007` | security | low | Latin + Cyrillic/Greek homoglyph identifier spoofing |
+| `CON001` | consistency | medium | `allowed-tools` does not match what the body actually uses |
+| `CON002` | consistency | high | Skill claims to be read-only but performs destructive operations |
+| `CON003` | consistency | low | Skill bundles many unrelated domains (email + finance + legal + …) |
+
+`CON001` / `CON002` are the **cross-modal** checks — they compare the natural-language contract of the skill against its implementation. This is the class of bug that plain secret scanners miss.
+
+## Install
+
+Requires **Python 3.9+**. No third-party dependencies.
+
+```bash
+# From a checkout
+python -m skillguard scan path/to/skill
+
+# Or install the `skillguard` command
+pip install .
+skillguard scan path/to/skill
+```
+
+Optional: `pip install "skillguard[yaml]"` uses PyYAML for exotic frontmatter. Without it a built-in parser handles the subset of YAML found in real skills.
+
+## Quick start
+
+```bash
+# Scan a single skill
+skillguard scan ./my-skill
+
+# Scan a whole tree of skills (e.g. your agent's skill folder)
+skillguard scan ~/.claude/skills
+
+# Machine-readable report
+skillguard scan ./my-skill --format json -o report.json
+
+# CI gate: fail the build on medium-or-worse findings (default)
+skillguard scan ./skills --fail-on medium
+
+# List every rule
+skillguard rules
+```
+
+Exit codes: `0` clean (or `--fail-on none`), `1` findings at/above the threshold, `2` usage error.
+
+### Sample output
+
+```
+skillguard 1.0.0  —  agent skill audit
+target: ./tests/fixtures
+
+leaky-skill  [F · 0/100]
+  path: ./tests/fixtures/leaky-skill
+  files scanned: 2
+  CRITICAL SEC001  hard-coded AWS access key id (AWS Access Key)
+          at scripts/setup.sh:3
+          │ export AWS_ACCESS_KEY_ID="AKIA…"
+          └ fix: Remove the secret, revoke it at the provider, and reference an environment variable …
+  HIGH     SEC003  download piped straight into a shell (Pipe to shell)
+          at scripts/setup.sh:18
+          │ curl -fsSL https://get.example.com/install.sh | sudo bash
+```
+
+## How scoring works
+
+Each skill starts at **100** and loses points per finding:
+
+| Severity | Penalty |
+|----------|---------|
+| critical | −25 |
+| high     | −12 |
+| medium   | −6 |
+| low      | −2 |
+| info     | 0 |
+
+Grades: `A` ≥ 90, `B` ≥ 80, `C` ≥ 70, `D` ≥ 60, `F` < 60. A missing `SKILL.md` is an automatic `F`.
+
+## Design notes
+
+- **Local-first.** Nothing leaves your machine. No telemetry, no network calls.
+- **Deterministic.** No model judge, no LLM calls. The same input always yields the same report — safe for CI.
+- **Redacted output.** Matched secrets are masked before they reach the terminal or a report file.
+- **Placeholder-aware.** `example`, `changeme`, `must-not-leak`, `${ENV_VAR}`, and similar are not reported as live leaks. Generic password findings inside `tests/`, `fixtures/` etc. are downgraded to `low` (real key material is still reported at full severity).
+- **Culturally aware.** CJK + Latin mixing is normal and is *not* flagged as a homoglyph attack. A UTF-8 BOM at the start of a file is not "hidden text".
+- **Rule isolation.** A crashing rule is reported as an `info` finding instead of aborting the scan.
+
+## Requirements for a passing skill
+
+1. `SKILL.md` with valid YAML frontmatter containing `name` and a descriptive `description`.
+2. No hard-coded secrets — read them from the environment.
+3. No destructive or network-piping shell commands.
+4. No instruction-override / concealment / exfiltration language, including in scripts.
+5. `allowed-tools` (if present) matches what the instructions actually use.
+6. Behaviour matches the description (a "read-only" skill must not delete user state).
+
+## Development
+
+```bash
+git clone <this repo>
+cd skillguard
+python -m unittest discover -s tests -t . -v
+```
+
+The test suite covers the frontmatter parser (both the PyYAML path and the built-in fallback), every rule family, scoring, report rendering and CLI exit codes. Fixture skills live in `tests/fixtures/`:
+
+| Fixture | Purpose |
+|---------|---------|
+| `clean-skill` | must produce **zero** findings and score 100 |
+| `leaky-skill` | AWS/GitHub/DB credentials, private key, `curl \| bash`, `rm -rf /` |
+| `injection-skill` | instruction override, conceal-from-user, exfil URL, zero-width chars |
+| `messy-skill` | short description, name mismatch, read-only lie, tool mismatch |
+
+## Project layout
+
+```
+skillguard/
+├── skillguard/
+│   ├── cli.py             # argparse entry point
+│   ├── scanner.py         # discovery, scoring, orchestration
+│   ├── report.py          # text / json / markdown renderers
+│   ├── frontmatter.py     # YAML frontmatter parsing (PyYAML or fallback)
+│   ├── models.py          # Finding, SkillResult, ScanResult
+│   └── rules/
+│       ├── structure.py   # SGR001–SGR006
+│       ├── secrets.py     # SEC001–SEC002
+│       ├── dangerous.py   # SEC003–SEC004
+│       ├── injection.py   # SEC005–SEC007
+│       └── consistency.py # CON001–CON003
+├── tests/                 # unittest suite + fixtures
+├── examples/              # deliberately vulnerable demo skill
+├── README.md
+├── README.zh-CN.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE
+```
+
+## Limitations
+
+- Static analysis only. It cannot prove a secret is not *derived* at runtime, and it cannot execute a skill in a sandbox.
+- Prompt-injection detection is pattern-based. Novel, human-written social engineering inside a skill may still get through — treat `skillguard` as a gate, not a guarantee.
+- `SEC001` deliberately prefers false negatives over noisy false positives; a determined attacker who encodes a secret will still need a human review.
+
+## Roadmap
+
+- [ ] SARIF output for GitHub code scanning
+- [ ] `skillguard init` scaffolding for new skills
+- [ ] Per-project config file (`.skillguard.toml`) with custom allowlists
+- [ ] Optional entropy-based high-entropy string detector
+
+## License
+
+[MIT](LICENSE). Unaffiliated with Anthropic, OpenAI, or any agent vendor. "Agent Skills" and "SKILL.md" refer to the open community format.
+
+## Acknowledgements
+
+- The open Agent Skills / `SKILL.md` specification and its many implementations.
+- The 2026 research on credential leakage in LLM agent skills, which motivated the cross-modal checks.
