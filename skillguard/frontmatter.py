@@ -97,6 +97,10 @@ def _parse_minimal(raw: str) -> Dict[str, Any]:
             data[key] = value
         elif rest.startswith("[") and rest.endswith("]"):
             data[key] = _parse_inline_list(rest)
+        elif rest.startswith("[") or rest.startswith("{"):
+            raise FrontmatterError(
+                f"unterminated flow collection in frontmatter line {i + 1}: {rest!r}"
+            )
         else:
             data[key] = _parse_scalar(rest)
     return data

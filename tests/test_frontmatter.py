@@ -69,6 +69,14 @@ class ParseTests(unittest.TestCase):
         with self.assertRaises(FrontmatterError):
             parse_frontmatter("---\nfoo: [unclosed\n---\nbody\n")
 
+    def test_minimal_parser_rejects_unterminated_flow(self):
+        from skillguard.frontmatter import _parse_minimal
+
+        with self.assertRaises(FrontmatterError):
+            _parse_minimal("foo: [unclosed")
+        with self.assertRaises(FrontmatterError):
+            _parse_minimal("foo: {unclosed")
+
     def test_minimal_parser_invalid_line_raises(self):
         from skillguard.frontmatter import _parse_minimal
 
