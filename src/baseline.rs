@@ -166,27 +166,21 @@ pub fn parse(text: &str, path: &Path) -> Result<Baseline, String> {
     parse_json(text, path)
 }
 
-// --- minimal JSON reader for the baseline schema ---------------------------
+// --- extraction over the shared JSON reader --------------------------------
 
 fn parse_json(text: &str, path: &Path) -> Result<Baseline, String> {
-    let bytes = text.as_bytes();
-    let mut i = 0usize;
-    skip_ws(bytes, &mut i);
-    let obj = parse_object(bytes, &mut i)?;
+    use crate::json::{self, Json};
 
-    let findings = obj
-        .iter()
-        .find(|(k, _)| k == "findings")
-        .map(|(_, v)| v.clone());
-    let arr = match findings {
-        Some(Json::Array(a)) => a,
-        Some(_) => return Err("findings must be an array".to_string()),
-        None => return Err(format!("{}: missing `findings` array", path.display())),
-    };
+    let root = json::parse(text)?;
+
+    let findings = root
+        .get("findings")
+        .ok_or_else(|| format!("{}: missing `findings` array", path.display()))?;
+    let arr = findings.as_array().ok_or("findings must be an array")?;
 
     let mut counts: HashMap<String, usize> = HashMap::new();
     let mut entries = Vec::new();
-    for item in &arr {
+    for item in arr {
         let fields = match item {
             Json::Object(o) => o,
             _ => return Err("each finding must be an object".to_string()),
@@ -195,10 +189,7 @@ fn parse_json(text: &str, path: &Path) -> Result<Baseline, String> {
             fields
                 .iter()
                 .find(|(k, _)| k == key)
-                .and_then(|(_, v)| match v {
-                    Json::Str(s) => Some(s.clone()),
-                    _ => None,
-                })
+                .and_then(|(_, v)| v.as_str().map(|s| s.to_string()))
         };
         let hash = get("hash")
             .or_else(|| get("fingerprint"))
@@ -217,140 +208,5 @@ fn parse_json(text: &str, path: &Path) -> Result<Baseline, String> {
     entries.sort_by(|a, b| {
         (&a.rule_id, &a.file, &a.message, &a.hash).cmp(&(&b.rule_id, &b.file, &b.message, &b.hash))
     });
-    let _ = path;
     Ok(Baseline { counts, entries })
-}
-
-#[derive(Debug, Clone)]
-enum Json {
-    Str(String),
-    Array(Vec<Json>),
-    Object(Vec<(String, Json)>),
-    Other,
-}
-
-fn skip_ws(b: &[u8], i: &mut usize) {
-    while *i < b.len() && matches!(b[*i], b' ' | b'\t' | b'\n' | b'\r') {
-        *i += 1;
-    }
-}
-
-fn parse_value(b: &[u8], i: &mut usize) -> Result<Json, String> {
-    skip_ws(b, i);
-    match b.get(*i) {
-        Some(b'"') => parse_string(b, i).map(Json::Str),
-        Some(b'[') => {
-            *i += 1;
-            let mut items = Vec::new();
-            loop {
-                skip_ws(b, i);
-                if b.get(*i) == Some(&b']') {
-                    *i += 1;
-                    return Ok(Json::Array(items));
-                }
-                items.push(parse_value(b, i)?);
-                skip_ws(b, i);
-                match b.get(*i) {
-                    Some(b',') => *i += 1,
-                    Some(b']') => {
-                        *i += 1;
-                        return Ok(Json::Array(items));
-                    }
-                    _ => return Err("expected , or ] in array".to_string()),
-                }
-            }
-        }
-        Some(b'{') => parse_object(b, i).map(Json::Object),
-        Some(_) => {
-            // null / true / false / number — opaque scalar
-            while *i < b.len()
-                && !matches!(b[*i], b',' | b']' | b'}' | b' ' | b'\n' | b'\r' | b'\t')
-            {
-                *i += 1;
-            }
-            Ok(Json::Other)
-        }
-        None => Err("unexpected end of input".to_string()),
-    }
-}
-
-fn parse_object(b: &[u8], i: &mut usize) -> Result<Vec<(String, Json)>, String> {
-    skip_ws(b, i);
-    if b.get(*i) != Some(&b'{') {
-        return Err("expected {".to_string());
-    }
-    *i += 1;
-    let mut fields = Vec::new();
-    loop {
-        skip_ws(b, i);
-        if b.get(*i) == Some(&b'}') {
-            *i += 1;
-            return Ok(fields);
-        }
-        let key = parse_string(b, i)?;
-        skip_ws(b, i);
-        if b.get(*i) != Some(&b':') {
-            return Err("expected :".to_string());
-        }
-        *i += 1;
-        let value = parse_value(b, i)?;
-        fields.push((key, value));
-        skip_ws(b, i);
-        match b.get(*i) {
-            Some(b',') => *i += 1,
-            Some(b'}') => {
-                *i += 1;
-                return Ok(fields);
-            }
-            _ => return Err("expected , or } in object".to_string()),
-        }
-    }
-}
-
-fn parse_string(b: &[u8], i: &mut usize) -> Result<String, String> {
-    if b.get(*i) != Some(&b'"') {
-        return Err("expected string".to_string());
-    }
-    *i += 1;
-    let mut out = String::new();
-    while *i < b.len() {
-        match b[*i] {
-            b'"' => {
-                *i += 1;
-                return Ok(out);
-            }
-            b'\\' => {
-                *i += 1;
-                match b.get(*i) {
-                    Some(b'n') => out.push('\n'),
-                    Some(b'r') => out.push('\r'),
-                    Some(b't') => out.push('\t'),
-                    Some(b'"') => out.push('"'),
-                    Some(b'\\') => out.push('\\'),
-                    Some(b'/') => out.push('/'),
-                    Some(b'u') => {
-                        let hex = b
-                            .get(*i + 1..*i + 5)
-                            .and_then(|s| std::str::from_utf8(s).ok())
-                            .ok_or("bad \\u escape")?;
-                        let code = u32::from_str_radix(hex, 16).map_err(|_| "bad \\u escape")?;
-                        out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
-                        *i += 4;
-                    }
-                    _ => return Err("bad escape".to_string()),
-                }
-                *i += 1;
-            }
-            _ => {
-                // multi-byte UTF-8 passes through
-                let start = *i;
-                *i += 1;
-                while *i < b.len() && (b[*i] & 0xC0) == 0x80 {
-                    *i += 1;
-                }
-                out.push_str(std::str::from_utf8(&b[start..*i]).map_err(|_| "bad utf-8")?);
-            }
-        }
-    }
-    Err("unterminated string".to_string())
 }

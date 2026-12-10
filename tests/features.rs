@@ -303,6 +303,118 @@ fn test_config_bad_toml_is_usage_error() {
 }
 
 // ---------------------------------------------------------------------------
+// 4. HTML report + trend comparison
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_html_report_contains_score_card() {
+    let root = tmp_dir("html-score");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[("a.py", "chmod 777 /var/www\n")]);
+    let result = scan_path(&root, &ScanOptions::default()).unwrap();
+    let html = skillguard::report::render(&result, "html", None, None);
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains("评分卡"));
+    assert!(html.contains("ring"));
+    assert!(html.contains("score-num"));
+    assert!(html.contains("sev-tag"));
+    assert!(html.contains("问题清单"));
+    // severity always paired with text labels (no colour-only signalling)
+    assert!(html.contains("中危") || html.contains("高危") || html.contains("严重"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_html_report_escapes_content() {
+    let root = tmp_dir("html-esc");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[("a.py", "chmod 777 /tmp\n")]);
+    // A custom rule whose message carries HTML-hostile text.
+    let rules = root.join(".skillguard").join("rules");
+    std::fs::create_dir_all(&rules).unwrap();
+    std::fs::write(
+        rules.join("esc.toml"),
+        "[[rule]]\nid=\"CUS020\"\ntitle=\"t <b>bold</b>\"\ndescription=\"danger <script>alert(1)</script>\"\nseverity=\"low\"\npattern=\"chmod\"\n",
+    )
+    .unwrap();
+    let result = scan_path(&root, &ScanOptions::default()).unwrap();
+    let html = skillguard::report::render(&result, "html", None, None);
+    assert!(!html.contains("<script>alert(1)</script>"));
+    assert!(html.contains("&lt;script&gt;"));
+    assert!(html.contains("&lt;b&gt;bold&lt;/b&gt;"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_parse_compare_and_trend_section() {
+    // Build a "previous" report from one scan, improve the skill, diff them.
+    let root = tmp_dir("html-trend");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[("a.py", "chmod 777 /var/www\n")]);
+    let before = scan_path(&root, &ScanOptions::default()).unwrap();
+    let prev_json = skillguard::report::render(&before, "json", None, None);
+
+    let prev = skillguard::report::parse_compare(&prev_json).unwrap();
+    assert_eq!(prev.skills.len(), 1);
+    assert_eq!(prev.skills[0].name, "my-skill");
+    assert!(prev.findings >= 1);
+
+    // Remove the offending file -> fewer findings now.
+    std::fs::remove_file(skill.join("a.py")).unwrap();
+    let now = scan_path(&root, &ScanOptions::default()).unwrap();
+    let html = skillguard::report::render(&now, "html", None, Some(&prev));
+    assert!(html.contains("趋势对比"));
+    assert!(html.contains("trend-table"));
+    assert!(html.contains("减少") || html.contains("增加") || html.contains("持平"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_compare_only_applies_to_html() {
+    let root = tmp_dir("html-cmp-flag");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+    let prev = root.join("prev.json");
+    std::fs::write(&prev, "{\"skills\": [], \"totals\": {\"findings\": 0}}").unwrap();
+    let (code, _, err) = run_cli(&[
+        "scan",
+        skill.to_str().unwrap(),
+        "--quiet",
+        "--format",
+        "json",
+        "--compare",
+        prev.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 2);
+    assert!(err.contains("html"), "err: {err}");
+
+    // Same with html works.
+    let (code, _, err) = run_cli(&[
+        "scan",
+        skill.to_str().unwrap(),
+        "--quiet",
+        "--format",
+        "html",
+        "--compare",
+        prev.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "err: {err}");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_html_without_compare_shows_hint() {
+    let root = tmp_dir("html-hint");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+    let result = scan_path(&root, &ScanOptions::default()).unwrap();
+    let html = skillguard::report::render(&result, "html", None, None);
+    assert!(html.contains("趋势对比"));
+    assert!(html.contains("--compare"));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+// ---------------------------------------------------------------------------
 // 3. Baseline
 // ---------------------------------------------------------------------------
 

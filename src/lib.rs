@@ -7,6 +7,7 @@ pub mod baseline;
 pub mod cli;
 pub mod config;
 pub mod frontmatter;
+pub mod json;
 pub mod models;
 pub mod report;
 pub mod rules;

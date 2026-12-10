@@ -24,8 +24,10 @@ Usage:
   skillguard version
 
 Scan options:
-  --format text|json|markdown   output format (default: text)
+  --format text|json|markdown|html  output format (default: text)
   --output, -o <file>           write the report to a file
+  --compare <file>              previous JSON report to diff against
+                                (trend section in --format html)
   --fail-on <severity>          exit 1 on NEW findings at/above severity:
                                 none|info|low|medium|high|critical
                                 (default: medium, or the `fail_on` in
@@ -242,6 +244,7 @@ struct ScanArgs {
     no_config: bool,
     baseline: Option<String>,
     update_baseline: bool,
+    compare: Option<String>,
 }
 
 fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -258,6 +261,7 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         no_config: false,
         baseline: None,
         update_baseline: false,
+        compare: None,
     };
 
     let mut i = 0usize;
@@ -265,7 +269,7 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         let a = args[i].as_str();
         match a {
             "--format" | "--output" | "-o" | "--fail-on" | "--exclude" | "--ignore-rule"
-            | "--config" | "--baseline" => {
+            | "--config" | "--baseline" | "--compare" => {
                 i += 1;
                 if i >= args.len() {
                     let _ = writeln!(err, "error: {a} needs a value");
@@ -280,6 +284,7 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                     "--ignore-rule" => parsed.ignore_rules.push(val),
                     "--config" => parsed.config = Some(val),
                     "--baseline" => parsed.baseline = Some(val),
+                    "--compare" => parsed.compare = Some(val),
                     _ => unreachable!(),
                 }
             }
@@ -309,6 +314,9 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             }
             s if s.starts_with("--baseline=") => {
                 parsed.baseline = Some(s["--baseline=".len()..].to_string())
+            }
+            s if s.starts_with("--compare=") => {
+                parsed.compare = Some(s["--compare=".len()..].to_string())
             }
             s if s.starts_with('-') => {
                 let _ = writeln!(err, "error: unknown option {s:?}");
@@ -444,12 +452,37 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         return EXIT_OK;
     }
 
+    // Trend comparison data (HTML reports only).
+    let compare = match &parsed.compare {
+        Some(p) => {
+            if !matches!(parsed.format.as_str(), "html" | "htm") {
+                let _ = writeln!(err, "error: --compare only applies to --format html");
+                return EXIT_USAGE;
+            }
+            let text = match std::fs::read_to_string(p) {
+                Ok(t) => t,
+                Err(e) => {
+                    let _ = writeln!(err, "error: cannot read compare report {p}: {e}");
+                    return EXIT_USAGE;
+                }
+            };
+            match crate::report::parse_compare(&text) {
+                Ok(c) => Some(c),
+                Err(e) => {
+                    let _ = writeln!(err, "error: {p}: {e}");
+                    return EXIT_USAGE;
+                }
+            }
+        }
+        None => None,
+    };
+
     let color = if parsed.no_color || parsed.output.is_some() {
         Some(false)
     } else {
         None
     };
-    let report = render(&result, &parsed.format, color);
+    let report = render(&result, &parsed.format, color, compare.as_ref());
 
     if let Some(out_path) = &parsed.output {
         let p = Path::new(out_path);

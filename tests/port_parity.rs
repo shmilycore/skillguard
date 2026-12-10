@@ -528,7 +528,7 @@ fn test_missing_path_returns_empty_discovery() {
 #[test]
 fn test_json_is_valid() {
     let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
-    let json = render(&result, "json", Some(false));
+    let json = render(&result, "json", Some(false), None);
     assert!(json.starts_with('{') && json.ends_with('}'));
     assert!(json.contains("\"tool\": \"skillguard\""));
     assert!(json.contains("\"skill_count\": 1"));
@@ -538,7 +538,7 @@ fn test_json_is_valid() {
 #[test]
 fn test_text_contains_header() {
     let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
-    let text = render(&result, "text", Some(false));
+    let text = render(&result, "text", Some(false), None);
     assert!(text.contains("skillguard"));
     assert!(text.contains("clean-skill"));
 }
@@ -546,7 +546,7 @@ fn test_text_contains_header() {
 #[test]
 fn test_markdown_has_table_or_clean_note() {
     let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
-    let md = render(&result, "markdown", None);
+    let md = render(&result, "markdown", None, None);
     assert!(md.contains("# skillguard report"));
     assert!(md.contains("No findings"));
 }
@@ -554,7 +554,7 @@ fn test_markdown_has_table_or_clean_note() {
 #[test]
 fn test_json_with_findings() {
     let result = scan_path(&fixtures().join("leaky-skill"), &ScanOptions::default()).unwrap();
-    let json = render(&result, "json", Some(false));
+    let json = render(&result, "json", Some(false), None);
     assert!(json.contains("\"findings\": [") || json.contains("\"findings\": ["));
     let skill = &result.skills[0];
     assert!(!skill.findings.is_empty());
@@ -588,7 +588,7 @@ fn test_text_report_severity_column_width() {
             error: None,
         }],
     };
-    let text = render(&result, "text", Some(false));
+    let text = render(&result, "text", Some(false), None);
     assert!(
         text.contains("CRITICAL SEC001"),
         "severity and rule id must be separated; got:\n{text}"
