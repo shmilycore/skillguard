@@ -3,8 +3,8 @@
 **Agent Skill（`SKILL.md` 技能包）安全与质量审计工具。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-0%20required-brightgreen.svg)](pyproject.toml)
+[![Rust](https://img.shields.io/badge/rust-1.74%2B-orange.svg)](https://www.rust-lang.org/)
+[![Zero runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](Cargo.toml)
 
 > English documentation: **[README.md](README.md)**.
 
@@ -43,18 +43,20 @@
 
 ## 安装
 
-需要 **Python 3.9+**，**无第三方依赖**。
+**单个静态二进制，零运行时依赖**——不需要 Python，不需要 pip，下载即用。
 
 ```bash
-# 直接以模块方式运行
-python -m skillguard scan path/to/skill
+# 从 GitHub Releases 下载预编译二进制（Windows / macOS / Linux）
+# https://github.com/shmilycore/skillguard/releases
 
-# 或安装 skillguard 命令
-pip install .
+# 或从源码构建（需要 Rust 1.74+）
+cargo install --path .
 skillguard scan path/to/skill
-```
 
-可选：`pip install "skillguard[yaml]"` 用 PyYAML 解析复杂 frontmatter；不装也能处理绝大多数真实技能。
+# 或者直接构建并运行
+cargo build --release
+./target/release/skillguard scan path/to/skill
+```
 
 ## 快速上手
 
@@ -111,12 +113,15 @@ skillguard rules
 ## 开发与测试
 
 ```bash
-git clone <this repo>
+git clone https://github.com/shmilycore/skillguard
 cd skillguard
-python -m unittest discover -s tests -t . -v
+cargo test          # 单元 + 集成测试
+cargo clippy        # 代码检查
+cargo fmt --check   # 格式检查
+sh scripts/ci.sh    # 本地完整 CI（推送前必跑）
 ```
 
-测试覆盖 frontmatter 解析（PyYAML 与内置回退两条路径）、每一类规则、评分、三种报告格式和 CLI 退出码。`tests/fixtures/` 下的样例技能：
+测试覆盖 frontmatter 解析、每一类规则、评分、三种报告格式和 CLI 退出码。`tests/fixtures/` 下的样例技能：
 
 | 样例 | 作用 |
 |------|------|
@@ -129,15 +134,17 @@ python -m unittest discover -s tests -t . -v
 
 ```
 skillguard/
-├── skillguard/
-│   ├── cli.py             # 命令行入口
-│   ├── scanner.py         # 发现技能、评分、调度
-│   ├── report.py          # text / json / markdown 报告
-│   ├── frontmatter.py     # frontmatter 解析
-│   ├── models.py          # 数据模型
+├── src/
+│   ├── main.rs            # 程序入口
+│   ├── cli.rs             # 命令行解析、退出码
+│   ├── scanner.rs         # 发现技能、评分、调度
+│   ├── report.rs          # text / json / markdown 报告
+│   ├── frontmatter.rs     # frontmatter 解析（内置）
+│   ├── models.rs          # 数据模型
 │   └── rules/             # SGR / SEC / CON 规则族
-├── tests/                 # 单元测试 + fixtures
+├── tests/                 # 集成测试 + fixtures
 ├── examples/              # 故意有问题的演示技能
+├── scripts/ci.sh          # 本地 CI 脚本
 ├── README.md / README.zh-CN.md
 ├── CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
 └── LICENSE

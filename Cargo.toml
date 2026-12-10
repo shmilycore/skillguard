@@ -1,0 +1,27 @@
+[package]
+name = "skillguard"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT"
+description = "Security & quality auditor for Agent Skills (SKILL.md packages)"
+repository = "https://github.com/shmilycore/skillguard"
+readme = "README.md"
+keywords = ["security", "audit", "skillmd", "agent-skills", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+encoding_rs = "0.8"
+regex = "1"
+
+[[bin]]
+name = "skillguard"
+path = "src/main.rs"
+
+[lib]
+name = "skillguard"
+path = "src/lib.rs"
+
+[profile.release]
+lto = true
+strip = true

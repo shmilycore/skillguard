@@ -8,55 +8,56 @@ on:
 
 jobs:
   test:
-    name: test (${{ matrix.os }}, py${{ matrix.python-version }})
+    name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # Python 3.9 is EOL (Oct 2025) and no longer shipped on ubuntu-latest
-        # (Ubuntu 26.04) runners, so the 3.9 cell is pinned to ubuntu-22.04.
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
-        include:
-          - os: ubuntu-22.04
-            python-version: "3.9"
-          - os: windows-latest
-            python-version: "3.9"
-          - os: macos-latest
-            python-version: "3.9"
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Install package
-        run: python -m pip install -e .
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
 
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -t . -v
+      - name: Run unit & integration tests
+        run: cargo test --verbose
+
+      - name: Build release binary
+        run: cargo build --release
 
       - name: Smoke test the CLI
+        shell: bash
         run: |
-          python -m skillguard version
-          python -m skillguard rules
-          python -m skillguard scan tests/fixtures/clean-skill --no-color --fail-on medium
-          python -m skillguard scan tests/fixtures --no-color --format json --fail-on none
+          BIN=target/release/skillguard
+          [ -f "$BIN.exe" ] && BIN="$BIN.exe"
+          "$BIN" version
+          "$BIN" rules
+          "$BIN" scan tests/fixtures/clean-skill --no-color --fail-on medium
+          "$BIN" scan tests/fixtures --no-color --format json --fail-on none
 
       - name: Self-audit (skillguard on its own example skill)
-        run: python -m skillguard scan examples/vulnerable-demo --no-color --format json --fail-on none
+        shell: bash
+        run: |
+          BIN=target/release/skillguard
+          [ -f "$BIN.exe" ] && BIN="$BIN.exe"
+          "$BIN" scan examples/vulnerable-demo --no-color --format json --fail-on none
 
   lint:
-    name: syntax check
+    name: fmt & clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
-      - name: Compile all sources
-        run: python -m compileall -q skillguard tests
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings

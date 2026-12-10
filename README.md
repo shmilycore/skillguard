@@ -4,8 +4,8 @@
 
 [![CI](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml/badge.svg)](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-0%20required-brightgreen.svg)](pyproject.toml)
+[![Rust](https://img.shields.io/badge/rust-1.74%2B-orange.svg)](https://www.rust-lang.org/)
+[![Zero runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](Cargo.toml)
 
 > 中文说明见 **[README.zh-CN.md](README.zh-CN.md)**.
 
@@ -44,18 +44,20 @@ Agent Skills — reusable `SKILL.md` packages understood by Claude Code, Codex C
 
 ## Install
 
-Requires **Python 3.9+**. No third-party dependencies.
+A single static binary with **zero runtime dependencies** — no Python, no pip, nothing to install alongside it.
 
 ```bash
-# From a checkout
-python -m skillguard scan path/to/skill
+# Download a prebuilt binary from GitHub Releases (Windows / macOS / Linux)
+# https://github.com/shmilycore/skillguard/releases
 
-# Or install the `skillguard` command
-pip install .
+# Or build from source (requires Rust 1.74+)
+cargo install --path .
 skillguard scan path/to/skill
-```
 
-Optional: `pip install "skillguard[yaml]"` uses PyYAML for exotic frontmatter. Without it a built-in parser handles the subset of YAML found in real skills.
+# Or just build and run
+cargo build --release
+./target/release/skillguard scan path/to/skill
+```
 
 ## Quick start
 
@@ -81,7 +83,7 @@ Exit codes: `0` clean (or `--fail-on none`), `1` findings at/above the threshold
 ### Sample output
 
 ```
-skillguard 1.0.0  —  agent skill audit
+skillguard 2.0.0  —  agent skill audit
 target: ./tests/fixtures
 
 leaky-skill  [F · 0/100]
@@ -131,12 +133,15 @@ Grades: `A` ≥ 90, `B` ≥ 80, `C` ≥ 70, `D` ≥ 60, `F` < 60. A missing `SKI
 ## Development
 
 ```bash
-git clone <this repo>
+git clone https://github.com/shmilycore/skillguard
 cd skillguard
-python -m unittest discover -s tests -t . -v
+cargo test          # unit + integration tests
+cargo clippy        # lints
+cargo fmt --check   # formatting
+sh scripts/ci.sh    # the full local CI suite (run before every push)
 ```
 
-The test suite covers the frontmatter parser (both the PyYAML path and the built-in fallback), every rule family, scoring, report rendering and CLI exit codes. Fixture skills live in `tests/fixtures/`:
+The test suite covers the frontmatter parser, every rule family, scoring, report rendering and CLI exit codes. Fixture skills live in `tests/fixtures/`:
 
 | Fixture | Purpose |
 |---------|---------|
@@ -149,20 +154,22 @@ The test suite covers the frontmatter parser (both the PyYAML path and the built
 
 ```
 skillguard/
-├── skillguard/
-│   ├── cli.py             # argparse entry point
-│   ├── scanner.py         # discovery, scoring, orchestration
-│   ├── report.py          # text / json / markdown renderers
-│   ├── frontmatter.py     # YAML frontmatter parsing (PyYAML or fallback)
-│   ├── models.py          # Finding, SkillResult, ScanResult
+├── src/
+│   ├── main.rs            # binary entry point
+│   ├── cli.rs             # argument parsing, exit codes
+│   ├── scanner.rs         # discovery, scoring, orchestration
+│   ├── report.rs          # text / json / markdown renderers
+│   ├── frontmatter.rs     # YAML frontmatter parsing (built-in)
+│   ├── models.rs          # Finding, SkillResult, ScanResult
 │   └── rules/
-│       ├── structure.py   # SGR001–SGR006
-│       ├── secrets.py     # SEC001–SEC002
-│       ├── dangerous.py   # SEC003–SEC004
-│       ├── injection.py   # SEC005–SEC007
-│       └── consistency.py # CON001–CON003
-├── tests/                 # unittest suite + fixtures
+│       ├── structure.rs   # SGR001–SGR006
+│       ├── secrets.rs     # SEC001–SEC002
+│       ├── dangerous.rs   # SEC003–SEC004
+│       ├── injection.rs   # SEC005–SEC007
+│       └── consistency.rs # CON001–CON003
+├── tests/                 # integration tests + fixtures
 ├── examples/              # deliberately vulnerable demo skill
+├── scripts/ci.sh          # local CI suite
 ├── README.md
 ├── README.zh-CN.md
 ├── CHANGELOG.md
