@@ -3,7 +3,9 @@
 //! Single static binary, no runtime dependencies. Behaviour is aligned with the
 //! original Python implementation (v1.0.1) line by line.
 
+pub mod baseline;
 pub mod cli;
+pub mod config;
 pub mod frontmatter;
 pub mod models;
 pub mod report;

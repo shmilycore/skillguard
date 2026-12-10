@@ -10,7 +10,7 @@ use skillguard::models::{Category, Finding, ScanResult, Severity, SkillResult};
 use skillguard::report::render;
 use skillguard::rules::base::{redact, ScanContext, SourceFile};
 use skillguard::rules::{all_rules, rule_by_id};
-use skillguard::scanner::{compute_score, discover_skills, grade_for, scan_path};
+use skillguard::scanner::{compute_score, discover_skills, grade_for, scan_path, ScanOptions};
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 
@@ -372,7 +372,7 @@ fn test_missing_required_field() {
 
 #[test]
 fn test_clean_skill_is_clean() {
-    let result = scan_path(&fixtures().join("clean-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
     assert_eq!(result.skills.len(), 1);
     let skill = &result.skills[0];
     assert!(
@@ -390,7 +390,7 @@ fn test_clean_skill_is_clean() {
 
 #[test]
 fn test_leaky_skill_flags_secrets_and_commands() {
-    let result = scan_path(&fixtures().join("leaky-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("leaky-skill"), &ScanOptions::default()).unwrap();
     let skill = &result.skills[0];
     let ids: Vec<&str> = skill.findings.iter().map(|f| f.rule_id.as_str()).collect();
     assert!(ids.contains(&"SEC001"), "findings: {:?}", ids);
@@ -401,14 +401,14 @@ fn test_leaky_skill_flags_secrets_and_commands() {
 
 #[test]
 fn test_injection_skill_flags_injection() {
-    let result = scan_path(&fixtures().join("injection-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("injection-skill"), &ScanOptions::default()).unwrap();
     let skill = &result.skills[0];
     assert!(skill.findings.iter().any(|f| f.rule_id == "SEC005"));
 }
 
 #[test]
 fn test_messy_skill_flags_structure_and_consistency() {
-    let result = scan_path(&fixtures().join("messy-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("messy-skill"), &ScanOptions::default()).unwrap();
     let skill = &result.skills[0];
     let ids: Vec<&str> = skill.findings.iter().map(|f| f.rule_id.as_str()).collect();
     for want in ["SGR004", "SGR005", "CON002", "CON001"] {
@@ -431,6 +431,7 @@ fn test_compute_score_clamps() {
         line: None,
         snippet: None,
         remediation: None,
+        baselined: false,
     };
     let findings = vec![f.clone(); 10];
     assert_eq!(compute_score(&findings), 0);
@@ -473,7 +474,7 @@ fn test_single_skill_dir() {
 
 #[test]
 fn test_missing_path_raises() {
-    assert!(scan_path(&fixtures().join("does-not-exist"), &[], None).is_err());
+    assert!(scan_path(&fixtures().join("does-not-exist"), &ScanOptions::default()).is_err());
 }
 
 #[test]
@@ -499,7 +500,7 @@ fn test_nested_skills_are_all_discovered() {
     assert!(names.contains(&"inner".to_string()));
 
     // Parent must not absorb the nested skill's files.
-    let result = scan_path(&base, &[], None).unwrap();
+    let result = scan_path(&base, &ScanOptions::default()).unwrap();
     assert_eq!(result.skills.len(), 2);
     for s in &result.skills {
         let dir = Path::new(&s.skill_path)
@@ -526,7 +527,7 @@ fn test_missing_path_returns_empty_discovery() {
 
 #[test]
 fn test_json_is_valid() {
-    let result = scan_path(&fixtures().join("clean-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
     let json = render(&result, "json", Some(false));
     assert!(json.starts_with('{') && json.ends_with('}'));
     assert!(json.contains("\"tool\": \"skillguard\""));
@@ -536,7 +537,7 @@ fn test_json_is_valid() {
 
 #[test]
 fn test_text_contains_header() {
-    let result = scan_path(&fixtures().join("clean-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
     let text = render(&result, "text", Some(false));
     assert!(text.contains("skillguard"));
     assert!(text.contains("clean-skill"));
@@ -544,7 +545,7 @@ fn test_text_contains_header() {
 
 #[test]
 fn test_markdown_has_table_or_clean_note() {
-    let result = scan_path(&fixtures().join("clean-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("clean-skill"), &ScanOptions::default()).unwrap();
     let md = render(&result, "markdown", None);
     assert!(md.contains("# skillguard report"));
     assert!(md.contains("No findings"));
@@ -552,7 +553,7 @@ fn test_markdown_has_table_or_clean_note() {
 
 #[test]
 fn test_json_with_findings() {
-    let result = scan_path(&fixtures().join("leaky-skill"), &[], None).unwrap();
+    let result = scan_path(&fixtures().join("leaky-skill"), &ScanOptions::default()).unwrap();
     let json = render(&result, "json", Some(false));
     assert!(json.contains("\"findings\": [") || json.contains("\"findings\": ["));
     let skill = &result.skills[0];
@@ -579,6 +580,7 @@ fn test_text_report_severity_column_width() {
                 line: Some(1),
                 snippet: None,
                 remediation: None,
+                baselined: false,
             }],
             files_scanned: vec!["a".to_string()],
             score: 75,

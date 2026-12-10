@@ -93,6 +93,61 @@ skillguard rules
 
 等级：`A` ≥ 90，`B` ≥ 80，`C` ≥ 70，`D` ≥ 60，`F` < 60。缺少 `SKILL.md` 直接 `F`。
 
+## 落地 CI（存量项目必备）
+
+三个能力让 `skillguard` 可以直接在**已有问题的老项目**上开门槛：
+
+### baseline 基线——只拦新增问题
+
+```bash
+# 1. 把今天已存在的问题记进基线（退出码 0）
+skillguard scan ./skills --update-baseline --baseline .skillguard-baseline.json
+
+# 2. 提交基线文件，CI 里正常开门禁
+skillguard scan ./skills --baseline .skillguard-baseline.json --fail-on medium
+```
+
+基线里的问题会照常展示并标注 `[baselined]`，但**不触发**退出码；只有新增问题
+会 fail。指纹 = `rule_id + 文件 + 消息 + 代码片段` 的哈希（**刻意不含行号**，
+在上方插入代码不会让基线失效）。
+
+### `.skillguard.toml`——按项目覆盖策略
+
+从扫描目标向上自动发现（`--config` 指定路径，`--no-config` 关闭）：
+
+```toml
+fail_on = "high"                                  # CLI --fail-on 优先
+baseline = ".skillguard-baseline.json"            # 自动启用基线
+ignore_rules = ["SGR005", "CON003"]               # 本项目忽略的规则
+exclude = ["vendor/**", "docs/**"]                # 与 --exclude 合并
+
+[severity]                                        # 按规则覆盖严重级
+SEC003 = "critical"
+SGR004 = "low"
+```
+
+严重级覆盖同时影响评分、扣分和 `--fail-on` 门禁——升到 `critical` 即拦截，
+降到 `low` 即仅提示。
+
+### 自定义规则——不改 Rust 代码即可扩展
+
+往 `.skillguard/rules/` 丢一个 TOML：
+
+```toml
+# .skillguard/rules/org-policy.toml
+[[rule]]
+id = "CUS001"                     # 不得与 SGR/SEC/CON 内置 ID 冲突
+title = "Banned flag"
+description = "the --no-check flag disables safety checks"
+remediation = "Drop --no-check from the command line."
+severity = "high"                 # info|low|medium|high|critical（默认 medium）
+pattern = "--no-check\\b"          # 任意 regex 语法
+suffixes = [".sh", ".py", ".md"]   # 可选：只扫这些后缀（默认全部文本文件）
+```
+
+自定义规则与内置规则走完全相同的管道——同样的报告、评分和基线指纹。
+`skillguard rules --path .` 可以把它们和内置规则一起列出来。
+
 ## 设计取舍
 
 - **本地优先**：不出网、无遥测、无 LLM 调用，同一输入永远同一结果，可安全进 CI。
@@ -158,9 +213,11 @@ skillguard/
 
 ## 路线图
 
+- [x] `.skillguard.toml` 项目级配置与白名单
+- [x] 外部规则插件（`.skillguard/rules/*.toml`）
+- [x] baseline 基线文件（`--update-baseline`）
 - [ ] SARIF 输出，接入 GitHub code scanning
 - [ ] `skillguard init` 新技能脚手架
-- [ ] `.skillguard.toml` 项目级配置与白名单
 - [ ] 可选的高熵字符串检测
 
 ## 许可证

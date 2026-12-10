@@ -84,6 +84,7 @@ pub fn finding(
         line: None,
         snippet: None,
         remediation: Some(remediation.to_string()),
+        baselined: false,
     }
 }
 

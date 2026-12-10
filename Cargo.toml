@@ -1,6 +1,6 @@
 [package]
 name = "skillguard"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.74"
 license = "MIT"
@@ -13,6 +13,7 @@ categories = ["command-line-utilities", "development-tools"]
 [dependencies]
 encoding_rs = "0.8"
 regex = "1"
+toml = "0.8"
 
 [[bin]]
 name = "skillguard"

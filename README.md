@@ -112,6 +112,65 @@ Each skill starts at **100** and loses points per finding:
 
 Grades: `A` ≥ 90, `B` ≥ 80, `C` ≥ 70, `D` ≥ 60, `F` < 60. A missing `SKILL.md` is an automatic `F`.
 
+## CI adoption
+
+Three features make `skillguard` practical to switch on for an **existing**
+project (one that already has findings you cannot fix on day one).
+
+### Baseline — only fail on *new* problems
+
+```bash
+# 1. Record everything that exists today (exits 0)
+skillguard scan ./skills --update-baseline --baseline .skillguard-baseline.json
+
+# 2. Commit the baseline, then gate as usual in CI
+skillguard scan ./skills --baseline .skillguard-baseline.json --fail-on medium
+```
+
+Findings already in the baseline are reported with a `[baselined]` marker but
+do **not** trip the exit code. Anything new fails the build. Fingerprints are
+hashes of `rule_id + file + message + snippet` (line numbers are deliberately
+excluded, so inserting lines above a finding does not invalidate the baseline).
+
+### `.skillguard.toml` — per-project policy
+
+Discovered by walking up from the scan target (override with `--config`,
+disable with `--no-config`):
+
+```toml
+fail_on = "high"                                  # CLI --fail-on still wins
+baseline = ".skillguard-baseline.json"            # enable the baseline automatically
+ignore_rules = ["SGR005", "CON003"]               # drop rules this project opts out of
+exclude = ["vendor/**", "docs/**"]                # merged with --exclude
+
+[severity]                                        # retune severity per rule
+SEC003 = "critical"
+SGR004 = "low"
+```
+
+Severity overrides affect scoring, penalties and the `--fail-on` gate — bump a
+rule to `critical` to make it blocking, demote it to `low` to make it advisory.
+
+### Custom rules — extend without touching Rust
+
+Drop a TOML file into `.skillguard/rules/`:
+
+```toml
+# .skillguard/rules/org-policy.toml
+[[rule]]
+id = "CUS001"                     # must not collide with SGR/SEC/CON ids
+title = "Banned flag"
+description = "the --no-check flag disables safety checks"
+remediation = "Drop --no-check from the command line."
+severity = "high"                 # info|low|medium|high|critical (default medium)
+pattern = "--no-check\\b"          # any regex crate pattern
+suffixes = [".sh", ".py", ".md"]   # optional file filter (default: all text files)
+```
+
+Custom rules run through exactly the same pipeline as built-ins — same reports,
+same scoring, same baseline fingerprints. `skillguard rules --path .` lists
+them alongside the built-ins.
+
 ## Design notes
 
 - **Local-first.** Nothing leaves your machine. No telemetry, no network calls.
@@ -186,9 +245,11 @@ skillguard/
 
 ## Roadmap
 
+- [x] Per-project config file (`.skillguard.toml`) with custom allowlists
+- [x] External rule plugins (`.skillguard/rules/*.toml`)
+- [x] Baseline file for existing findings (`--update-baseline`)
 - [ ] SARIF output for GitHub code scanning
 - [ ] `skillguard init` scaffolding for new skills
-- [ ] Per-project config file (`.skillguard.toml`) with custom allowlists
 - [ ] Optional entropy-based high-entropy string detector
 
 ## License

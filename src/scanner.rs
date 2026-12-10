@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use crate::frontmatter::{parse_frontmatter, Frontmatter};
 use crate::models::{Category, Finding, ScanResult, Severity, SkillResult};
-use crate::rules::all_rules;
 use crate::rules::base::{ScanContext, SourceFile};
 use crate::VERSION;
 
@@ -74,7 +73,7 @@ const SPECIAL_NAMES: &[&str] = &["makefile", "dockerfile", "procfile", "license"
 
 /// `std::fs::canonicalize` but without the Windows `\\?\` verbatim prefix,
 /// so reports show `D:\...` like the reference implementation.
-fn canonical(path: &Path) -> PathBuf {
+pub fn canonical(path: &Path) -> PathBuf {
     let p = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let s = p.to_string_lossy().to_string();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
@@ -139,25 +138,44 @@ fn walk_for_skills(root: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+/// Options controlling one scan (CLI flags + discovered project config).
+#[derive(Debug, Default)]
+pub struct ScanOptions {
+    /// Extra exclude patterns from `--exclude`.
+    pub exclude: Vec<String>,
+    /// Disable `.skillguard.toml` / `.skillguard/rules/` discovery.
+    pub no_config: bool,
+    /// Explicit `--config` path.
+    pub config_path: Option<PathBuf>,
+    /// Loaded baseline used to mark existing findings.
+    pub baseline: Option<crate::baseline::Baseline>,
+    /// Rule ids that must never run (CLI-level, merged with config).
+    pub ignore_rules: Vec<String>,
+}
+
 /// Scan one skill or a tree of skills under `target`.
-pub fn scan_path(
-    target: &Path,
-    exclude: &[String],
-    rules: Option<&[crate::rules::base::RuleDef]>,
-) -> Result<ScanResult, String> {
+pub fn scan_path(target: &Path, opts: &ScanOptions) -> Result<ScanResult, String> {
     if !target.exists() {
         return Err(format!("path does not exist: {}", target.display()));
     }
+    let mut config = crate::config::load(opts.config_path.as_deref(), target, opts.no_config)
+        .map_err(|e| e.0)?;
+    for id in &opts.ignore_rules {
+        if !config.ignore_rules.contains(id) {
+            config.ignore_rules.push(id.clone());
+        }
+    }
+
     let skill_dirs = discover_skills(target);
     let mut result = ScanResult {
         target: target.display().to_string(),
         skills: Vec::new(),
         tool_version: VERSION.to_string(),
     };
-    let active = match rules {
-        Some(r) => r.to_vec(),
-        None => all_rules(),
-    };
+    let rules = crate::config::active_rules(&config);
+
+    let mut exclude: Vec<String> = opts.exclude.clone();
+    exclude.extend(config.exclude.iter().cloned());
     let exclude_set: HashSet<String> = exclude
         .iter()
         .map(|s| s.trim().replace('\\', "/"))
@@ -167,15 +185,21 @@ pub fn scan_path(
     for skill_dir in &skill_dirs {
         result
             .skills
-            .push(scan_skill(skill_dir, &active, &exclude_set));
+            .push(scan_skill(skill_dir, &rules, &exclude_set, &config));
+    }
+    if let Some(baseline) = &opts.baseline {
+        for skill in &mut result.skills {
+            baseline.mark(&mut skill.findings);
+        }
     }
     Ok(result)
 }
 
 fn scan_skill(
     skill_dir: &Path,
-    rules: &[crate::rules::base::RuleDef],
+    rules: &[crate::config::ActiveRule],
     exclude_set: &HashSet<String>,
+    config: &crate::config::Config,
 ) -> SkillResult {
     let mut skill_md = skill_dir.join("SKILL.md");
     if !skill_md.is_file() {
@@ -243,19 +267,27 @@ fn scan_skill(
 
     let mut findings: Vec<Finding> = Vec::new();
     for rule in rules {
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (rule.check)(&ctx)));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rule.check(&ctx)));
         match outcome {
             Ok(mut got) => findings.append(&mut got),
             Err(_) => findings.push(Finding {
                 rule_id: "SGR000".to_string(),
                 severity: Severity::Info,
                 category: Category::Structure,
-                message: format!("rule {} crashed", rule.id),
+                message: format!("rule {} crashed", rule.id()),
                 file: "skillguard".to_string(),
                 line: None,
                 snippet: None,
                 remediation: None,
+                baselined: false,
             }),
+        }
+    }
+
+    // Apply project-level severity overrides (`.skillguard.toml [severity]`).
+    for f in &mut findings {
+        if let Some(overridden) = config.severity.get(&f.rule_id) {
+            f.severity = *overridden;
         }
     }
 

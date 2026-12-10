@@ -152,7 +152,27 @@ fn write_scan_result(out: &mut String, result: &ScanResult, level: usize) {
         result.total_count(Severity::Info)
     ));
     indent(out, l2);
-    out.push_str(&format!("\"worst_score\": {}\n", result.worst_score()));
+    out.push_str(&format!("\"worst_score\": {},\n", result.worst_score()));
+    indent(out, l2);
+    out.push_str(&format!(
+        "\"baselined\": {},\n",
+        result
+            .skills
+            .iter()
+            .flat_map(|s| s.findings.iter())
+            .filter(|f| f.baselined)
+            .count()
+    ));
+    indent(out, l2);
+    out.push_str(&format!(
+        "\"new\": {}\n",
+        result
+            .skills
+            .iter()
+            .flat_map(|s| s.findings.iter())
+            .filter(|f| !f.baselined)
+            .count()
+    ));
     indent(out, lvl);
     out.push_str("}\n");
     indent(out, level);
@@ -252,7 +272,9 @@ fn write_skill(out: &mut String, skill: &SkillResult, level: usize) {
                 Some(r) => json_str(out, r),
                 None => out.push_str("null"),
             }
-            out.push('\n');
+            out.push_str(",\n");
+            indent(out, fl);
+            out.push_str(&format!("\"baselined\": {}\n", f.baselined));
             indent(out, lvl + 1);
             out.push('}');
             if i + 1 < skill.findings.len() {
@@ -324,6 +346,19 @@ pub fn render_text(result: &ScanResult, color: Option<bool>) -> String {
         result.total_count(Severity::Medium),
         result.total_count(Severity::Low),
     ));
+    let baselined = result
+        .skills
+        .iter()
+        .flat_map(|s| s.findings.iter())
+        .filter(|f| f.baselined)
+        .count();
+    if baselined > 0 {
+        lines.push(format!(
+            "new: {}   baselined: {} (ignored by the CI gate)",
+            result.total_findings() - baselined,
+            baselined
+        ));
+    }
     lines.join("\n")
 }
 
@@ -368,10 +403,11 @@ fn render_skill(skill: &SkillResult, usec: bool) -> Vec<String> {
             None => f.file.clone(),
         };
         lines.push(format!(
-            "  {}{}  {}",
+            "  {}{}  {}{}",
             c(&format!("{sev:<9}"), sev_color(f.severity), usec),
             c(&f.rule_id, DIM, usec),
-            f.message
+            f.message,
+            if f.baselined { " [baselined]" } else { "" }
         ));
         lines.push(c(&format!("          at {loc}"), DIM, usec));
         if let Some(sn) = &f.snippet {
@@ -430,6 +466,11 @@ pub fn render_markdown(result: &ScanResult) -> String {
                 None => format!("`{}`", f.file),
             };
             let msg = f.message.replace('|', "\\|");
+            let msg = if f.baselined {
+                format!("{msg} *(baselined)*")
+            } else {
+                msg
+            };
             lines.push(format!(
                 "| {} | `{}` | {} | {} |",
                 f.severity.as_str(),

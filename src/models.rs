@@ -96,6 +96,9 @@ pub struct Finding {
     pub line: Option<usize>,
     pub snippet: Option<String>,
     pub remediation: Option<String>,
+    /// True when this finding is already recorded in the baseline file and
+    /// therefore must not trip the CI gate.
+    pub baselined: bool,
 }
 
 impl Finding {
