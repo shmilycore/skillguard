@@ -85,6 +85,12 @@ pub fn canonical(path: &Path) -> PathBuf {
     }
 }
 
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
 /// Return skill directories under `target` (or `[target]` itself).
 ///
 /// Nested skills (a SKILL.md inside another skill's tree) are returned too,
@@ -112,6 +118,12 @@ pub fn discover_skills(target: &Path) -> Vec<PathBuf> {
 }
 
 fn walk_for_skills(root: &Path, found: &mut Vec<PathBuf>) {
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    seen.insert(canonical(root));
+    walk_for_skills_inner(root, found, &mut seen);
+}
+
+fn walk_for_skills_inner(root: &Path, found: &mut Vec<PathBuf>, seen: &mut HashSet<PathBuf>) {
     let mut dirs = Vec::new();
     let mut has_skill_md = false;
     if let Ok(entries) = fs::read_dir(root) {
@@ -122,7 +134,13 @@ fn walk_for_skills(root: &Path, found: &mut Vec<PathBuf>) {
         names.sort();
         for (name, path) in names {
             if path.is_dir() {
-                if !SKIP_DIRS.contains(&name.as_str()) && !name.starts_with('.') {
+                // Do not descend through symlinked dirs (os.walk followlinks=False);
+                // the visited set additionally breaks junction/cycles.
+                if !SKIP_DIRS.contains(&name.as_str())
+                    && !name.starts_with('.')
+                    && !is_symlink(&path)
+                    && seen.insert(canonical(&path))
+                {
                     dirs.push(path);
                 }
             } else if name.eq_ignore_ascii_case("skill.md") {
@@ -134,7 +152,7 @@ fn walk_for_skills(root: &Path, found: &mut Vec<PathBuf>) {
         found.push(root.to_path_buf());
     }
     for d in dirs {
-        walk_for_skills(&d, found);
+        walk_for_skills_inner(&d, found, seen);
     }
 }
 
@@ -349,7 +367,9 @@ pub fn grade_for(score: i32) -> String {
 
 fn collect_files(skill_dir: &Path, exclude_set: &HashSet<String>) -> Vec<SourceFile> {
     let mut collected: Vec<SourceFile> = Vec::new();
-    collect_walk(skill_dir, skill_dir, exclude_set, &mut collected);
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    seen.insert(canonical(skill_dir));
+    collect_walk(skill_dir, skill_dir, exclude_set, &mut collected, &mut seen);
     collected
 }
 
@@ -358,6 +378,7 @@ fn collect_walk(
     root: &Path,
     exclude_set: &HashSet<String>,
     collected: &mut Vec<SourceFile>,
+    seen: &mut HashSet<PathBuf>,
 ) {
     if collected.len() >= MAX_FILES_PER_SKILL {
         return;
@@ -378,11 +399,15 @@ fn collect_walk(
             return;
         }
         if path.is_dir() {
-            if SKIP_DIRS.contains(&fname.as_str()) || fname.starts_with('.') {
+            if SKIP_DIRS.contains(&fname.as_str()) || fname.starts_with('.') || is_symlink(&path) {
                 continue;
             }
             // Nested skills are audited on their own; do not double-count them.
             if path.join("SKILL.md").is_file() || path.join("skill.md").is_file() {
+                continue;
+            }
+            // Break junction / symlink cycles via the visited set.
+            if !seen.insert(canonical(&path)) {
                 continue;
             }
             subdirs.push(path);
@@ -430,7 +455,7 @@ fn collect_walk(
         if collected.len() >= MAX_FILES_PER_SKILL {
             return;
         }
-        collect_walk(skill_dir, &d, exclude_set, collected);
+        collect_walk(skill_dir, &d, exclude_set, collected, seen);
     }
 }
 

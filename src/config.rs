@@ -15,11 +15,18 @@ use toml::Value as Toml;
 use crate::models::{Category, Finding, Severity};
 use crate::rules::base::{finding, iter_matches, ScanContext, SourceFile};
 
+/// Fail threshold: `none` disables the gate entirely.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailOn {
+    Never,
+    Level(Severity),
+}
+
 /// Everything a project can tune without recompiling.
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     /// Default `--fail-on` level (CLI flag wins).
-    pub fail_on: Option<Severity>,
+    pub fail_on: Option<FailOn>,
     /// Baseline file, relative to the config directory.
     pub baseline: Option<PathBuf>,
     /// Rule ids to skip entirely.
@@ -218,7 +225,7 @@ fn parse_config(text: &str, config: &mut Config, path: &Path) -> Result<(), Conf
         let s = v
             .as_str()
             .ok_or_else(|| ConfigError(format!("{}: fail_on must be a string", path.display())))?;
-        config.fail_on = Some(parse_severity(s, path, "fail_on")?);
+        config.fail_on = Some(parse_fail_on(s, path)?);
     }
     if let Some(v) = value.get("baseline") {
         let s = v
@@ -276,10 +283,24 @@ fn string_list(v: &Toml, path: &Path, key: &str) -> Result<Vec<String>, ConfigEr
 fn parse_severity(s: &str, path: &Path, key: &str) -> Result<Severity, ConfigError> {
     Severity::from_string(s).ok_or_else(|| {
         ConfigError(format!(
-            "{}: {key} = {s:?} is not one of none|low|medium|high|critical",
+            "{}: {key} = {s:?} is not one of info|low|medium|high|critical",
             path.display()
         ))
     })
+}
+
+/// `fail_on` additionally accepts `none` (gate disabled).
+fn parse_fail_on(s: &str, path: &Path) -> Result<FailOn, ConfigError> {
+    if s.trim().eq_ignore_ascii_case("none") {
+        return Ok(FailOn::Never);
+    }
+    match Severity::from_string(s) {
+        Some(sev) => Ok(FailOn::Level(sev)),
+        None => Err(ConfigError(format!(
+            "{}: fail_on = {s:?} is not one of none|info|low|medium|high|critical",
+            path.display()
+        ))),
+    }
 }
 
 fn parse_rules_file(text: &str, path: &Path) -> Result<Vec<CustomRule>, ConfigError> {
@@ -365,9 +386,12 @@ fn parse_rules_file(text: &str, path: &Path) -> Result<Vec<CustomRule>, ConfigEr
                 .next()
                 .map(|c| c.is_ascii_alphabetic())
                 .unwrap_or(false)
+            || !id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
         {
             return Err(ConfigError(format!(
-                "{}: rule id `{id}` is reserved or malformed",
+                "{}: rule id `{id}` is reserved or malformed (use letters, digits, `_`, `-`)",
                 path.display()
             )));
         }

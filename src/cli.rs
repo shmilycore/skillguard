@@ -27,8 +27,9 @@ Scan options:
   --format text|json|markdown   output format (default: text)
   --output, -o <file>           write the report to a file
   --fail-on <severity>          exit 1 on NEW findings at/above severity:
-                                none|low|medium|high|critical (default: medium,
-                                or the `fail_on` in .skillguard.toml)
+                                none|info|low|medium|high|critical
+                                (default: medium, or the `fail_on` in
+                                .skillguard.toml)
   --exclude <glob>              skip paths containing this substring/glob
                                 (repeatable)
   --ignore-rule <id>            skip a rule entirely (repeatable)
@@ -165,8 +166,8 @@ fn cmd_rules(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             }
             first = false;
             payload.push_str(&format!(
-                "\n  {{\n    \"id\": \"{}\",\n    \"title\": {},\n    \"category\": \"{}\",\n    \"severity\": \"{}\",\n    \"description\": {},\n    \"remediation\": {}\n  }}",
-                r.0,
+                "\n  {{\n    \"id\": {},\n    \"title\": {},\n    \"category\": \"{}\",\n    \"severity\": \"{}\",\n    \"description\": {},\n    \"remediation\": {}\n  }}",
+                json_escape(r.0),
                 json_escape(r.1),
                 r.2,
                 r.3,
@@ -350,12 +351,17 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let fail_on = parsed
         .fail_on
         .clone()
-        .or_else(|| config.fail_on.map(|s| s.as_str().to_string()))
+        .or_else(|| {
+            config.fail_on.map(|f| match f {
+                crate::config::FailOn::Never => "none".to_string(),
+                crate::config::FailOn::Level(s) => s.as_str().to_string(),
+            })
+        })
         .unwrap_or_else(|| "medium".to_string());
-    if !["none", "low", "medium", "high", "critical"].contains(&fail_on.as_str()) {
+    if !["none", "info", "low", "medium", "high", "critical"].contains(&fail_on.as_str()) {
         let _ = writeln!(
             err,
-            "error: unknown --fail-on value {fail_on:?}; expected none|low|medium|high|critical"
+            "error: unknown --fail-on value {fail_on:?}; expected none|info|low|medium|high|critical"
         );
         return EXIT_USAGE;
     }

@@ -4,8 +4,9 @@
 
 | Version | Supported |
 |---------|-----------|
+| 2.1.x   | ✅        |
 | 2.0.x   | ✅        |
-| 1.0.x   | ❌ (EOL — Python implementation, superseded by 2.0) |
+| 1.0.x   | ❌ (EOL — Python implementation, superseded by 2.x) |
 
 ## What counts as a security issue
 

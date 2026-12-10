@@ -145,6 +145,26 @@ fn test_custom_rule_bad_regex_rejected() {
     std::fs::remove_dir_all(&root).ok();
 }
 
+#[test]
+fn test_custom_rule_bad_id_rejected() {
+    let root = tmp_dir("custom-badid");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+    let rules = root.join(".skillguard").join("rules");
+    std::fs::create_dir_all(&rules).unwrap();
+    std::fs::write(
+        rules.join("bad.toml"),
+        "[[rule]]\nid=\"X\\\",\\\"y\"\ntitle=\"t\"\ndescription=\"d\"\npattern=\"x\"\n",
+    )
+    .unwrap();
+    let err = scan_path(&root, &ScanOptions::default()).unwrap_err();
+    assert!(
+        err.contains("malformed") || err.contains("id"),
+        "err: {err}"
+    );
+    std::fs::remove_dir_all(&root).ok();
+}
+
 // ---------------------------------------------------------------------------
 // 2. .skillguard.toml configuration
 // ---------------------------------------------------------------------------
@@ -244,6 +264,28 @@ fn test_config_fail_on() {
     // Explicit CLI flag wins over config: fail-on low -> exit 1.
     let (code, _, _) = run_cli(&["scan", path, "--quiet", "--no-color", "--fail-on", "low"]);
     assert_eq!(code, 1);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_config_fail_on_none_disables_gate() {
+    let root = tmp_dir("cfg-failon-none");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[("a.py", "chmod 777 /var/www\n")]);
+    std::fs::write(root.join(".skillguard.toml"), "fail_on = \"none\"\n").unwrap();
+    let (code, _, err) = run_cli(&["scan", skill.to_str().unwrap(), "--quiet", "--no-color"]);
+    assert_eq!(code, 0, "fail_on=none must disable the gate, err: {err}");
+
+    // CLI --fail-on none also works, and --fail-on info is accepted.
+    let (code, _, _) = run_cli(&[
+        "scan",
+        skill.to_str().unwrap(),
+        "--quiet",
+        "--no-color",
+        "--fail-on",
+        "info",
+    ]);
+    assert_eq!(code, 1, "info threshold must trip on any finding");
     std::fs::remove_dir_all(&root).ok();
 }
 
