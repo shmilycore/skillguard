@@ -7,32 +7,29 @@ Thanks for your interest in making Agent Skills safer to ship.
 - By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).
 - Do not submit code copied from another project unless its license is MIT-compatible and you say so explicitly.
 - Never commit real credentials, even "temporarily". Test fixtures must use obvious dummy values.
-- Keep the tool **dependency-free** at runtime. Optional extras are fine (`skillguard[yaml]`), required third-party packages are not.
+- Keep the tool **dependency-free at runtime**. Compile-time crates are fine (`regex`, `encoding_rs`), anything a user must install alongside the binary is not.
 
 ## Development setup
 
 ```bash
-git clone <this repo>
+git clone https://github.com/shmilycore/skillguard
 cd skillguard
-python -m unittest discover -s tests -t . -v
+cargo test          # unit + integration tests
 ```
 
-No virtual environment is strictly required, but one is recommended:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-python -m unittest discover -s tests -t . -v
-```
+Requires Rust 1.74+ ([rustup](https://rustup.rs/)).
 
 ## Run CI locally before pushing
 
 **Always run the full CI suite before you push.** It is the same set of checks
-GitHub Actions performs, and it takes a couple of seconds:
+GitHub Actions performs:
 
 ```bash
-python scripts/ci.py
+sh scripts/ci.sh
 ```
+
+It runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, a
+release build, and CLI smoke tests against the fixtures.
 
 To make this automatic, install the bundled pre-push hook once:
 
@@ -40,21 +37,24 @@ To make this automatic, install the bundled pre-push hook once:
 git config core.hooksPath .githooks
 ```
 
-From then on every `git push` runs `scripts/ci.py` first and refuses to push if
+From then on every `git push` runs `scripts/ci.sh` first and refuses to push if
 anything fails. In an emergency you can bypass it with `git push --no-verify`,
 but please do not.
 
 ## Adding a rule
 
-1. Pick the right module under `skillguard/rules/`:
-   - `structure.py` — skill packaging / `SKILL.md` shape
-   - `secrets.py` — credential leakage
-   - `dangerous.py` — dangerous commands
-   - `injection.py` — prompt injection & obfuscation
-   - `consistency.py` — description-vs-implementation mismatches
-2. Subclass `Rule`, give it a unique id (`SGRxxx` / `SECxxx` / `CONxxx`), a severity, a one-line `description` and an actionable `remediation`.
-3. Register it in that module's `build()` function.
-4. Add tests in `tests/test_rules.py`, ideally with **both** a positive hit and a false-positive guard.
+1. Pick the right module under `src/rules/`:
+   - `structure.rs` — skill packaging / `SKILL.md` shape
+   - `secrets.rs` — credential leakage
+   - `dangerous.rs` — dangerous commands
+   - `injection.rs` — prompt injection & obfuscation
+   - `consistency.rs` — description-vs-implementation mismatches
+2. Add a check function and a `RuleDef` entry with a unique id
+   (`SGRxxx` / `SECxxx` / `CONxxx`), a severity, a one-line `description`
+   and an actionable `remediation`.
+3. Register it in that module's `rules()` function.
+4. Add tests in `tests/port_parity.rs`, ideally with **both** a positive hit
+   and a false-positive guard.
 5. Document the rule in the tables in `README.md` and `README.zh-CN.md`.
 6. Add an entry to `CHANGELOG.md` under `## [Unreleased]`.
 
@@ -71,12 +71,13 @@ Open an issue with:
 ## Pull requests
 
 - Keep PRs focused: one rule, one fix, or one doc change per PR where practical.
-- All CI checks must pass: `python scripts/ci.py`
+- All CI checks must pass: `sh scripts/ci.sh`
 - New behaviour needs new tests.
-- Match the existing code style (type hints, `from __future__ import annotations`, no runtime dependencies).
+- Match the existing code style (`cargo fmt`, no clippy warnings, no new
+  runtime dependencies).
 
 ## Release checklist (maintainers)
 
-1. Update `CHANGELOG.md` and `pyproject.toml` / `skillguard/__init__.py` versions.
-2. Ensure CI is green on all supported Python versions.
-3. Tag `vX.Y.Z` and publish.
+1. Update `CHANGELOG.md` and bump `version` in `Cargo.toml`.
+2. Ensure CI is green on all platforms in the matrix.
+3. Tag `vX.Y.Z` and publish a GitHub Release.

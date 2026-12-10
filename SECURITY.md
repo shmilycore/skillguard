@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | ✅        |
+| 2.0.x   | ✅        |
+| 1.0.x   | ❌ (EOL — Python implementation, superseded by 2.0) |
 
 ## What counts as a security issue
 
@@ -32,7 +33,7 @@ Please **do not** open a public GitHub issue for security problems.
 Include:
 
 - `skillguard version`
-- Python version and OS
+- OS and how you installed it (release binary / `cargo install`)
 - A minimal reproducer (a crafted skill directory is ideal)
 - Impact you expect
 
