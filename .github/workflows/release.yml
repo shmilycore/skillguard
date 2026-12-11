@@ -95,4 +95,4 @@ jobs:
           gh release download "$TAG" --pattern "skillguard-x86_64-linux*" --dir ./dl --repo "$GITHUB_REPOSITORY"
           chmod +x ./dl/skillguard-x86_64-linux
           ./dl/skillguard-x86_64-linux version
-          sha256sum -c ./dl/skillguard-x86_64-linux.sha256
+          (cd ./dl && sha256sum -c skillguard-x86_64-linux.sha256)
