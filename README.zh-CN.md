@@ -43,20 +43,42 @@
 
 ## 安装
 
-**单个静态二进制，零运行时依赖**——不需要 Python，不需要 pip，下载即用。
+**下载即用，什么都不用装** —— 不需要 Python、不需要 Rust、不需要 pip，每个平台一个独立可执行文件。
+
+1. 从 [GitHub Releases](https://github.com/shmilycore/skillguard/releases/latest) 下载对应平台的文件：
+
+   | 平台 | 文件 |
+   |------|------|
+   | Windows x64 | `skillguard-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-x86_64-linux` / `skillguard-aarch64-linux` |
+   | macOS Intel / Apple 芯片 | `skillguard-x86_64-macos` / `skillguard-aarch64-macos` |
+
+2. 直接运行：
+
+   ```powershell
+   # Windows（PowerShell）—— 下载并扫描，一步到位
+   iwr https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-windows.exe -OutFile skillguard.exe
+   .\skillguard.exe scan path\to\skill
+   ```
+
+   ```bash
+   # Linux / macOS
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-linux
+   chmod +x skillguard
+   ./skillguard scan path/to/skill
+   ```
+
+每个 Release 都附带 `.sha256` 校验文件。
+
+<details>
+<summary>从源码构建（贡献者；需要 Rust 1.74+）</summary>
 
 ```bash
-# 从 GitHub Releases 下载预编译二进制（Windows / macOS / Linux）
-# https://github.com/shmilycore/skillguard/releases
-
-# 或从源码构建（需要 Rust 1.74+）
 cargo install --path .
 skillguard scan path/to/skill
-
-# 或者直接构建并运行
-cargo build --release
-./target/release/skillguard scan path/to/skill
 ```
+
+</details>
 
 ## 快速上手
 

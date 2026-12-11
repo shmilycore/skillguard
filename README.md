@@ -44,20 +44,44 @@ Agent Skills — reusable `SKILL.md` packages understood by Claude Code, Codex C
 
 ## Install
 
-A single static binary with **zero runtime dependencies** — no Python, no pip, nothing to install alongside it.
+**Download and run. Nothing to install** — no Python, no Rust, no pip. It is a
+single self-contained executable per platform.
+
+1. Grab the file for your platform from
+   [GitHub Releases](https://github.com/shmilycore/skillguard/releases/latest):
+
+   | Platform | Asset |
+   |----------|-------|
+   | Windows x64 | `skillguard-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-x86_64-linux` / `skillguard-aarch64-linux` |
+   | macOS Intel / Apple Silicon | `skillguard-x86_64-macos` / `skillguard-aarch64-macos` |
+
+2. Run it. One-liners:
+
+   ```powershell
+   # Windows (PowerShell) — download and scan in one go
+   iwr https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-windows.exe -OutFile skillguard.exe
+   .\skillguard.exe scan path\to\skill
+   ```
+
+   ```bash
+   # Linux / macOS
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-linux
+   chmod +x skillguard
+   ./skillguard scan path/to/skill
+   ```
+
+Every release ships `.sha256` checksums next to the binaries.
+
+<details>
+<summary>Building from source (contributors; requires Rust 1.74+)</summary>
 
 ```bash
-# Download a prebuilt binary from GitHub Releases (Windows / macOS / Linux)
-# https://github.com/shmilycore/skillguard/releases
-
-# Or build from source (requires Rust 1.74+)
 cargo install --path .
 skillguard scan path/to/skill
-
-# Or just build and run
-cargo build --release
-./target/release/skillguard scan path/to/skill
 ```
+
+</details>
 
 ## Quick start
 

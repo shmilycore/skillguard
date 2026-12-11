@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Standalone release binaries.** GitHub Releases now ship download-and-run
+  executables (Windows x64 / Linux x64+ARM64 / macOS Intel+Apple Silicon),
+  CRT-static on Windows and musl-static on Linux, with `.sha256` checksums.
+  A `Release binaries` workflow builds and attaches them automatically on
+  every release. The README install path is now "download and run — nothing
+  to install"; building from source is a contributors-only footnote.
 - `--format html`: a self-contained editorial-style HTML report for
   non-developers — score card (grade ring + per-skill chips + severity bars),
   findings list with remediation hints, and a **trend comparison** section

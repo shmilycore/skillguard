@@ -1,0 +1,98 @@
+name: Release binaries
+
+# Builds standalone static binaries and attaches them to the GitHub Release,
+# so end users can download-and-run without installing any toolchain.
+#
+# Triggers:
+#   - a GitHub Release is published (tag push + release creation)
+#   - manual workflow_dispatch to fill assets on an existing release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to upload assets to (e.g. v2.1.1)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: skillguard-x86_64-windows.exe
+            crt_static: "1"
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            asset: skillguard-x86_64-linux
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            asset: skillguard-aarch64-linux
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            asset: skillguard-x86_64-macos
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: skillguard-aarch64-macos
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools
+        if: contains(matrix.target, 'linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build (CRT-static on Windows, musl static on Linux)
+        shell: bash
+        env:
+          RUSTFLAGS: ${{ matrix.crt_static == '1' && '-C target-feature=+crt-static' || '' }}
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Stage asset + checksum
+        shell: bash
+        run: |
+          bin="target/${{ matrix.target }}/release/skillguard"
+          [ -f "$bin.exe" ] && bin="$bin.exe"
+          cp "$bin" "${{ matrix.asset }}"
+          sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256" 2>/dev/null \
+            || shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          gh release upload "$TAG" "${{ matrix.asset }}" "${{ matrix.asset }}.sha256" --clobber \
+            --repo "$GITHUB_REPOSITORY"
+
+  # Smoke-test the exact Linux binary end users will download.
+  verify-linux:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          gh release download "$TAG" --pattern "skillguard-x86_64-linux*" --dir ./dl --repo "$GITHUB_REPOSITORY"
+          chmod +x ./dl/skillguard-x86_64-linux
+          ./dl/skillguard-x86_64-linux version
+          sha256sum -c ./dl/skillguard-x86_64-linux.sha256
