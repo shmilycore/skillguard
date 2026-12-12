@@ -71,13 +71,24 @@ Open an issue with:
 ## Pull requests
 
 - Keep PRs focused: one rule, one fix, or one doc change per PR where practical.
-- All CI checks must pass: `sh scripts/ci.sh`
+- **All CI checks must pass before pushing**: `sh scripts/ci.sh`.
+- **Check the description files on every push.** After any change, go through
+  `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `SECURITY.md` and the repository About description one by one and update
+  whatever the change affects (version numbers, usage, feature lists, sample
+  output). Never leave them stale.
 - New behaviour needs new tests.
 - Match the existing code style (`cargo fmt`, no clippy warnings, no new
   runtime dependencies).
 
 ## Release checklist (maintainers)
 
-1. Update `CHANGELOG.md` and bump `version` in `Cargo.toml`.
-2. Ensure CI is green on all platforms in the matrix.
-3. Tag `vX.Y.Z` and publish a GitHub Release.
+1. **Test every file one by one.** Walk through each file touched since the
+   last release (code, docs, config, assets) and confirm it is correct and
+   up to date — no file ships unverified. Then run the full suite
+   (`sh scripts/ci.sh`, all tests green).
+2. Update `CHANGELOG.md` and bump `version` in `Cargo.toml`; re-check every
+   description file listed above.
+3. Ensure CI is green on all platforms in the matrix.
+4. Tag `vX.Y.Z` and publish a GitHub Release (the `Release binaries`
+   workflow attaches the standalone executables automatically).
