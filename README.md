@@ -1,5 +1,7 @@
 # skillguard
 
+<p align="center"><img src="assets/skillguard-256.png" width="96" alt="skillguard icon"></p>
+
 **Security & quality auditor for Agent Skills (`SKILL.md` packages).**
 
 [![CI](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml/badge.svg)](https://github.com/shmilycore/skillguard/actions/workflows/ci.yml)
@@ -70,6 +72,26 @@ single self-contained executable per platform.
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```
+
+Or just **double-click `skillguard.exe`** (Windows): drop in a folder, it scans
+and opens a friendly HTML report in your browser — no terminal required.
+
+<details>
+<summary>Windows SmartScreen warning?</summary>
+
+The binaries are not code-signed yet, so Microsoft Defender SmartScreen may
+warn on first run ("Windows protected your PC"). Click **More info → Run
+anyway**, or clear the download mark first:
+
+```powershell
+Unblock-File .\skillguard.exe
+```
+
+This is a reputation-based warning on unsigned executables — it does not mean
+the file is unsafe. Proper elimination requires code signing (e.g. Azure
+Trusted Signing), which is on the roadmap.
+
+</details>
 
 Every release ships `.sha256` checksums next to the binaries.
 
@@ -272,6 +294,8 @@ skillguard/
 - [x] Per-project config file (`.skillguard.toml`) with custom allowlists
 - [x] External rule plugins (`.skillguard/rules/*.toml`)
 - [x] Baseline file for existing findings (`--update-baseline`)
+- [x] Download-and-run release binaries + double-click HTML report
+- [ ] Code signing (removes the Windows SmartScreen warning)
 - [ ] SARIF output for GitHub code scanning
 - [ ] `skillguard init` scaffolding for new skills
 - [ ] Optional entropy-based high-entropy string detector

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Double-click UX.** Launching `skillguard.exe` with no arguments now opens
+  an interactive scan: drop in a folder (or press Enter for the current one),
+  get the HTML report opened in your browser — no terminal knowledge needed,
+  and the window no longer flashes and closes. New `skillguard report <path>`
+  command does the same programmatically (`--no-open`, `--compare`).
+- **Application icon & version metadata** embedded in the Windows exe
+  (Explorer / taskbar now show a real icon; FileDescription / ProductName /
+  version info included). `build.rs` locates `rc.exe` from the Windows SDK
+  without registry access.
 - **Standalone release binaries.** GitHub Releases now ship download-and-run
   executables (Windows x64 / Linux x64+ARM64 / macOS Intel+Apple Silicon),
   CRT-static on Windows and musl-static on Linux, with `.sha256` checksums.

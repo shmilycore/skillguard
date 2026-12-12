@@ -20,8 +20,12 @@ description/code mismatches.
 
 Usage:
   skillguard scan <path> [options]   scan one skill, or a tree of skills
+  skillguard report <path> [options] scan and open an HTML report in the browser
   skillguard rules [--format text|json] [--path <dir>]
   skillguard version
+
+Double-clicking skillguard.exe opens an interactive scan (no arguments, no
+terminal needed): drop a folder in, get an HTML report in your browser.
 
 Scan options:
   --format text|json|markdown|html  output format (default: text)
@@ -76,6 +80,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         }
         "rules" => cmd_rules(&args[i + 1..], out, err),
         "scan" => cmd_scan(&args[i + 1..], out, err),
+        "report" => cmd_report(&args[i + 1..], out, err),
         "help" | "--help" | "-h" => {
             let _ = write!(out, "{HELP}");
             EXIT_OK
@@ -524,4 +529,203 @@ fn exit_code(result: &crate::models::ScanResult, fail_on: &str) -> i32 {
         }
     }
     EXIT_OK
+}
+
+// ---------------------------------------------------------------------------
+// `report` command + double-click interactive mode
+// ---------------------------------------------------------------------------
+
+fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let mut path: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut compare: Option<String> = None;
+    let mut open = true;
+
+    let mut i = 0usize;
+    while i < args.len() {
+        let a = args[i].as_str();
+        match a {
+            "--output" | "-o" | "--compare" => {
+                i += 1;
+                if i >= args.len() {
+                    let _ = writeln!(err, "error: {a} needs a value");
+                    return EXIT_USAGE;
+                }
+                let val = args[i].clone();
+                match a {
+                    "--output" | "-o" => output = Some(val),
+                    "--compare" => compare = Some(val),
+                    _ => unreachable!(),
+                }
+            }
+            "--no-open" => open = false,
+            "--help" | "-h" => {
+                let _ = write!(out, "{HELP}");
+                return EXIT_OK;
+            }
+            s if s.starts_with("--output=") => output = Some(s["--output=".len()..].to_string()),
+            s if s.starts_with("--compare=") => compare = Some(s["--compare=".len()..].to_string()),
+            s if s.starts_with('-') => {
+                let _ = writeln!(err, "error: unknown option {s:?}");
+                return EXIT_USAGE;
+            }
+            _ => {
+                if path.is_some() {
+                    let _ = writeln!(err, "error: unexpected argument {a:?}");
+                    return EXIT_USAGE;
+                }
+                path = Some(a.to_string());
+            }
+        }
+        i += 1;
+    }
+
+    let path = match path {
+        Some(p) => p,
+        None => {
+            let _ = writeln!(err, "error: report requires a path argument");
+            return EXIT_USAGE;
+        }
+    };
+
+    match write_html_report(Path::new(&path), output.as_deref(), compare.as_deref()) {
+        Ok(report_path) => {
+            let _ = writeln!(out, "report written to {}", report_path.display());
+            if open {
+                open_in_browser(&report_path);
+            }
+            EXIT_OK
+        }
+        Err(e) => {
+            let _ = writeln!(err, "error: {e}");
+            EXIT_USAGE
+        }
+    }
+}
+
+/// Scan `target`, render HTML (optionally diffing `compare`), write it next to
+/// the target (or to `output`), and return the file path.
+fn write_html_report(
+    target: &Path,
+    output: Option<&str>,
+    compare: Option<&str>,
+) -> Result<std::path::PathBuf, String> {
+    let opts = crate::scanner::ScanOptions::default();
+    let result = scan_path(target, &opts)?;
+    let cmp = match compare {
+        Some(p) => {
+            let text = std::fs::read_to_string(p)
+                .map_err(|e| format!("cannot read compare report {p}: {e}"))?;
+            Some(crate::report::parse_compare(&text)?)
+        }
+        None => None,
+    };
+    let html = render(&result, "html", Some(false), cmp.as_ref());
+    let report_path = match output {
+        Some(o) => std::path::PathBuf::from(o),
+        None => {
+            let base = if target.is_dir() {
+                target.to_path_buf()
+            } else {
+                target
+                    .parent()
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| std::path::PathBuf::from("."))
+            };
+            base.join("skillguard-report.html")
+        }
+    };
+    if let Some(parent) = report_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        }
+    }
+    std::fs::write(&report_path, html)
+        .map_err(|e| format!("cannot write {}: {e}", report_path.display()))?;
+    Ok(report_path)
+}
+
+/// Open a file with the platform's default handler (best-effort).
+fn open_in_browser(path: &Path) {
+    let s = path.display().to_string();
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("explorer").arg(&s).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(&s).spawn();
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(&s).spawn();
+}
+
+fn wait_for_enter(out: &mut dyn Write) {
+    let _ = writeln!(out);
+    let _ = writeln!(out, "按回车退出…");
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line);
+}
+
+/// Double-click entry: prompt for a folder (or use `SKILLGUARD_SCAN_DIR`),
+/// scan it, open the HTML report, and keep the window open.
+pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let _ = writeln!(out, "skillguard {VERSION} — Agent Skill 安全审计");
+    let _ = writeln!(out);
+
+    // Automation hook (used by tests; undocumented): pre-answer + no waiting.
+    let preset = std::env::var("SKILLGUARD_SCAN_DIR").ok();
+    let no_wait = std::env::var("SKILLGUARD_NO_WAIT").is_ok();
+
+    let target = match preset {
+        Some(d) => d,
+        None => {
+            let _ = writeln!(
+                out,
+                "把要扫描的文件夹拖进这个窗口（或直接回车 = 扫描 skillguard 所在目录），然后按回车："
+            );
+            let mut line = String::new();
+            if std::io::stdin().read_line(&mut line).is_err() {
+                let _ = writeln!(err, "error: 无法读取输入");
+                return EXIT_USAGE;
+            }
+            let trimmed = line.trim().trim_matches('"').trim().to_string();
+            if trimmed.is_empty() {
+                std::env::current_dir()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|_| ".".to_string())
+            } else {
+                trimmed
+            }
+        }
+    };
+
+    let target_path = Path::new(&target);
+    if !target_path.is_dir() {
+        let _ = writeln!(err, "error: 不是有效的文件夹：{target}");
+        if !no_wait {
+            wait_for_enter(out);
+        }
+        return EXIT_USAGE;
+    }
+
+    let _ = writeln!(out, "正在扫描 {target} …");
+    match write_html_report(target_path, None, None) {
+        Ok(report_path) => {
+            let _ = writeln!(out, "报告已生成：{}", report_path.display());
+            // Automation hook (used by tests; undocumented).
+            if std::env::var("SKILLGUARD_NO_OPEN").is_err() {
+                let _ = writeln!(out, "正在默认浏览器中打开…");
+                open_in_browser(&report_path);
+            }
+            if !no_wait {
+                wait_for_enter(out);
+            }
+            EXIT_OK
+        }
+        Err(e) => {
+            let _ = writeln!(err, "error: {e}");
+            if !no_wait {
+                wait_for_enter(out);
+            }
+            EXIT_USAGE
+        }
+    }
 }

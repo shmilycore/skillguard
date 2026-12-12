@@ -302,6 +302,35 @@ fn test_config_bad_toml_is_usage_error() {
     std::fs::remove_dir_all(&root).ok();
 }
 
+#[test]
+fn test_report_command_writes_html() {
+    let root = tmp_dir("report-cmd");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[("a.py", "chmod 777 /var/www\n")]);
+    let out_html = root.join("out.html");
+    let (code, out, err) = run_cli(&[
+        "report",
+        skill.to_str().unwrap(),
+        "--no-open",
+        "-o",
+        out_html.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "err: {err}");
+    assert!(out.contains("report written"));
+    let html = std::fs::read_to_string(&out_html).unwrap();
+    assert!(html.contains("评分卡") && html.contains("<!DOCTYPE html>"));
+
+    // Default location: <target>/skillguard-report.html
+    let (code, _, err) = run_cli(&["report", skill.to_str().unwrap(), "--no-open"]);
+    assert_eq!(code, 0, "err: {err}");
+    assert!(skill.join("skillguard-report.html").is_file());
+
+    // Missing path is a usage error.
+    let (code, _, _) = run_cli(&["report", "--no-open"]);
+    assert_eq!(code, 2);
+    std::fs::remove_dir_all(&root).ok();
+}
+
 // ---------------------------------------------------------------------------
 // 4. HTML report + trend comparison
 // ---------------------------------------------------------------------------

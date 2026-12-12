@@ -1,5 +1,7 @@
 # skillguard
 
+<p align="center"><img src="assets/skillguard-256.png" width="96" alt="skillguard 图标"></p>
+
 **Agent Skill（`SKILL.md` 技能包）安全与质量审计工具。**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -67,6 +69,23 @@
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```
+
+或者直接**双击 `skillguard.exe`**（Windows）：拖入文件夹，自动扫描并在浏览器里打开易读的 HTML 报告——不需要命令行。
+
+<details>
+<summary>Windows 弹出 SmartScreen 警告？</summary>
+
+二进制尚未做代码签名，首次运行时 Microsoft Defender SmartScreen 可能提示
+"Windows 已保护你的电脑"。点 **更多信息 → 仍要运行** 即可；或先解除下载标记：
+
+```powershell
+Unblock-File .\skillguard.exe
+```
+
+这是针对未签名程序的信誉提示，不代表文件有问题。彻底消除需要代码签名
+（如 Azure Trusted Signing），已在路线图中。
+
+</details>
 
 每个 Release 都附带 `.sha256` 校验文件。
 
@@ -238,6 +257,8 @@ skillguard/
 - [x] `.skillguard.toml` 项目级配置与白名单
 - [x] 外部规则插件（`.skillguard/rules/*.toml`）
 - [x] baseline 基线文件（`--update-baseline`）
+- [x] 下载即用的 Release 二进制 + 双击 HTML 报告
+- [ ] 代码签名（消除 Windows SmartScreen 警告）
 - [ ] SARIF 输出，接入 GitHub code scanning
 - [ ] `skillguard init` 新技能脚手架
 - [ ] 可选的高熵字符串检测
