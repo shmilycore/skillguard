@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows icon no longer shows a white halo / broken white arcs on dark
+  taskbars: the generated artwork's edge highlight stroke is erased via
+  flood-fill and transparent edges are defringed to the icon's navy.
+
 ### Added
 
 - **Double-click UX.** Launching `skillguard.exe` with no arguments now opens
