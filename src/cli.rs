@@ -684,7 +684,11 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         None => {
             let _ = writeln!(
                 out,
-                "把要扫描的文件夹拖进这个窗口（或直接回车 = 扫描 skillguard 所在目录），然后按回车："
+                "把要扫描的技能文件夹拖进这个窗口（或输入路径），按回车开始扫描："
+            );
+            let _ = writeln!(
+                out,
+                "（skillguard 自身的程序会自动跳过；直接回车 = 扫描当前目录）"
             );
             let mut line = String::new();
             if std::io::stdin().read_line(&mut line).is_err() {

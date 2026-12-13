@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The scanner no longer audits itself.** The running skillguard executable
+  (and byte-identical renamed copies) is skipped during discovery — its
+  binary embeds every rule pattern and previously produced absurd
+  self-reports ("jailbreak marker" flagging the jailbreak detector).
+- Binary string scanning drops regex/pattern-source runs (`(?i)`, `\s`, `[^`…)
+  and very long printable blobs (documentation that merely *mentions*
+  dangerous commands), killing false positives in security tools and rule
+  engines while keeping real command strings under 512 chars.
+- Interactive-mode prompt no longer suggests "scan the folder skillguard is
+  in" (which invited scanning a downloads directory); empty-scan messages
+  now mention both skill forms.
 - Windows icon no longer shows a white halo / broken white arcs on dark
   taskbars: the generated artwork's edge highlight stroke is erased via
   flood-fill and transparent edges are defringed to the icon's navy.

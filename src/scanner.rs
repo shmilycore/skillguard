@@ -152,6 +152,10 @@ pub fn is_standalone_candidate(path: &Path) -> bool {
 
 /// Pull printable strings out of a binary: ASCII runs and UTF-16LE runs
 /// (Windows binaries frequently store text as UTF-16).
+///
+/// Runs that look like regex/pattern source (e.g. `(?i)`, `\s`, `[^`) are
+/// dropped: security tools and rule engines carry their own pattern text in
+/// the binary, and matching those would flag the scanner itself.
 pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
     let mut out = Vec::new();
 
@@ -166,14 +170,20 @@ pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
                 in_run = true;
             }
         } else if in_run {
-            if i - start >= min_len {
-                out.push(String::from_utf8_lossy(&data[start..i]).to_string());
+            if (min_len..=MAX_STRING_LEN).contains(&(i - start)) {
+                let s = String::from_utf8_lossy(&data[start..i]).to_string();
+                if !looks_like_pattern_source(&s) {
+                    out.push(s);
+                }
             }
             in_run = false;
         }
     }
-    if in_run && data.len() - start >= min_len {
-        out.push(String::from_utf8_lossy(&data[start..]).to_string());
+    if in_run && (min_len..=MAX_STRING_LEN).contains(&(data.len() - start)) {
+        let s = String::from_utf8_lossy(&data[start..]).to_string();
+        if !looks_like_pattern_source(&s) {
+            out.push(s);
+        }
     }
 
     // UTF-16LE runs: printable-ASCII low byte followed by 0x00 high byte.
@@ -194,9 +204,13 @@ pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
                     break;
                 }
             }
-            if (k - j) / 2 >= min_len {
+            let chars = (k - j) / 2;
+            if (min_len..=MAX_STRING_LEN).contains(&chars) {
                 let s: Vec<u8> = data[j..k].iter().step_by(2).cloned().collect();
-                out.push(String::from_utf8_lossy(&s).to_string());
+                let s = String::from_utf8_lossy(&s).to_string();
+                if !looks_like_pattern_source(&s) {
+                    out.push(s);
+                }
             }
             i = k;
         } else {
@@ -205,6 +219,50 @@ pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
     }
 
     out
+}
+
+/// Maximum kept string length from binaries. Real commands and secrets are
+/// short NUL-terminated strings; very long printable runs are documentation
+/// blobs (which may *mention* dangerous commands) and only add noise.
+const MAX_STRING_LEN: usize = 512;
+
+/// True for strings that are regex/pattern source rather than real commands.
+///
+/// Deliberately conservative: only recognisable regex sigils count, so real
+/// Windows paths (`C:\temp\x.ps1`) and ordinary commands pass through.
+fn looks_like_pattern_source(s: &str) -> bool {
+    const ARTIFACTS: &[&str] = &[
+        "(?", r"\s", r"\d", r"\w", r"\S", r"\W", r"\D", r"\b", "[^", r"\|", r"\.",
+    ];
+    ARTIFACTS.iter().any(|a| s.contains(a))
+}
+
+/// True when `path` is the skillguard executable currently running — or a
+/// byte-identical renamed copy of it. The scanner never audits itself: its
+/// binary embeds every rule pattern and would self-report garbage findings.
+pub fn is_self(path: &Path) -> bool {
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(_) => return false,
+    };
+    if canonical(path) == canonical(&exe) {
+        return true;
+    }
+    same_file_content(path, &exe)
+}
+
+fn same_file_content(a: &Path, b: &Path) -> bool {
+    let (ma, mb) = match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(x), Ok(y)) => (x, y),
+        _ => return false,
+    };
+    if ma.len() != mb.len() {
+        return false;
+    }
+    match (fs::read(a), fs::read(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
 }
 
 fn is_probably_binary(path: &Path) -> bool {
@@ -231,7 +289,7 @@ pub fn discover_all(target: &Path) -> Vec<SkillTarget> {
                 resolved.parent().unwrap_or(&resolved).to_path_buf(),
             )];
         }
-        return if is_standalone_candidate(&resolved) {
+        return if is_standalone_candidate(&resolved) && !is_self(&resolved) {
             vec![SkillTarget::Standalone(resolved)]
         } else {
             Vec::new()
@@ -273,7 +331,7 @@ fn collect_standalone(dir: &Path, packages: &HashSet<PathBuf>, out: &mut Vec<Pat
             if !SKIP_DIRS.contains(&name.as_str()) && !name.starts_with('.') && !is_symlink(&path) {
                 collect_standalone(&path, packages, out);
             }
-        } else if is_standalone_candidate(&path) {
+        } else if is_standalone_candidate(&path) && !is_self(&path) {
             out.push(path);
         }
     }
@@ -761,7 +819,7 @@ fn collect_walk(
         {
             // Non-text file: executables/libraries inside a package are still
             // audited through extracted strings (secrets live in binaries too).
-            if is_standalone_candidate(&path) && meta.len() <= MAX_BINARY_BYTES {
+            if is_standalone_candidate(&path) && meta.len() <= MAX_BINARY_BYTES && !is_self(&path) {
                 if let Ok(data) = fs::read(&path) {
                     collected.push(SourceFile {
                         path: canonical(&path),

@@ -333,7 +333,7 @@ pub fn render_text(result: &ScanResult, color: Option<bool>) -> String {
 
     if result.skills.is_empty() {
         lines.push(c(
-            "No skills found (no SKILL.md under the target path).",
+            "No skills found (no SKILL.md packages or standalone skill files under the target path).",
             DIM,
             usec,
         ));
@@ -754,7 +754,7 @@ pub fn render_html(result: &ScanResult, compare: Option<&CompareReport>) -> Stri
     // ---- 03 findings -------------------------------------------------------
     s.push_str("<section class=\"reveal\"><h2><span class=\"num\">03</span>问题清单</h2>\n");
     if result.skills.is_empty() {
-        s.push_str("<p class=\"empty\">未发现技能包（目标路径下没有 SKILL.md）。</p>\n");
+        s.push_str("<p class=\"empty\">未发现技能（目标路径下没有 SKILL.md 技能包，也没有独立技能文件）。</p>\n");
     }
     for sk in &result.skills {
         let kind_chip = if sk.kind == crate::models::SkillKind::Standalone {
