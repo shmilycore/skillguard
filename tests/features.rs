@@ -328,6 +328,24 @@ fn test_report_command_writes_html() {
     // Missing path is a usage error.
     let (code, _, _) = run_cli(&["report", "--no-open"]);
     assert_eq!(code, 2);
+
+    // A single skill FILE (not a folder) is a valid target too.
+    let script = root.join("lone.py");
+    std::fs::write(&script, "chmod 777 /tmp\n").unwrap();
+    let (code, out, err) = run_cli(&[
+        "report",
+        script.to_str().unwrap(),
+        "--no-open",
+        "-o",
+        out_html.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "err: {err}");
+    assert!(out.contains("report written"));
+    let html = std::fs::read_to_string(&out_html).unwrap();
+    assert!(
+        html.contains("lone.py") && html.contains("SEC003"),
+        "file scan"
+    );
     std::fs::remove_dir_all(&root).ok();
 }
 

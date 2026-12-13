@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Interactive-mode prompt no longer suggests "scan the folder skillguard is
   in" (which invited scanning a downloads directory); empty-scan messages
   now mention both skill forms.
+- Interactive mode accepts dragged-in skill **files** (`.exe`/scripts) as
+  well as folders — the scanner already supported single-file targets.
 - Windows icon no longer shows a white halo / broken white arcs on dark
   taskbars: the generated artwork's edge highlight stroke is erased via
   flood-fill and transparent edges are defringed to the icon's navy.

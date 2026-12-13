@@ -684,7 +684,7 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         None => {
             let _ = writeln!(
                 out,
-                "把要扫描的技能文件夹拖进这个窗口（或输入路径），按回车开始扫描："
+                "把要扫描的技能文件夹或技能文件拖进这个窗口（或输入路径），按回车开始扫描："
             );
             let _ = writeln!(
                 out,
@@ -707,8 +707,8 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     };
 
     let target_path = Path::new(&target);
-    if !target_path.is_dir() {
-        let _ = writeln!(err, "error: 不是有效的文件夹：{target}");
+    if !target_path.exists() {
+        let _ = writeln!(err, "error: 路径不存在：{target}");
         if !no_wait {
             wait_for_enter(out);
         }
