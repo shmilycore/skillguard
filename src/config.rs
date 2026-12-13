@@ -423,6 +423,13 @@ impl ActiveRule {
         }
     }
 
+    pub fn category(&self) -> crate::models::Category {
+        match self {
+            ActiveRule::BuiltIn(r) => r.category,
+            ActiveRule::Custom(r) => r.category,
+        }
+    }
+
     pub fn check(&self, ctx: &ScanContext) -> Vec<Finding> {
         match self {
             ActiveRule::BuiltIn(r) => (r.check)(ctx),

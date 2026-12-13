@@ -199,6 +199,8 @@ fn write_skill(out: &mut String, skill: &SkillResult, level: usize) {
     json_str(out, &skill.skill_name);
     out.push_str(",\n");
     indent(out, lvl);
+    out.push_str(&format!("\"kind\": \"{}\",\n", skill.kind.as_str()));
+    indent(out, lvl);
     out.push_str(&format!("\"score\": {},\n", skill.score));
     indent(out, lvl);
     out.push_str("\"grade\": ");
@@ -378,9 +380,14 @@ fn render_skill(skill: &SkillResult, usec: bool) -> Vec<String> {
     } else {
         ""
     };
+    let kind_tag = if skill.kind == crate::models::SkillKind::Standalone {
+        " (standalone)"
+    } else {
+        ""
+    };
     let header = format!(
-        "{}  [{} \u{b7} {}/100]",
-        skill.skill_name, skill.grade, skill.score
+        "{}{}  [{} \u{b7} {}/100]",
+        skill.skill_name, kind_tag, skill.grade, skill.score
     );
     let code = if grade_color.is_empty() {
         BOLD.to_string()
@@ -750,9 +757,15 @@ pub fn render_html(result: &ScanResult, compare: Option<&CompareReport>) -> Stri
         s.push_str("<p class=\"empty\">未发现技能包（目标路径下没有 SKILL.md）。</p>\n");
     }
     for sk in &result.skills {
+        let kind_chip = if sk.kind == crate::models::SkillKind::Standalone {
+            "<span class=\"kind-tag\">独立技能</span>"
+        } else {
+            ""
+        };
         s.push_str(&format!(
-            "<article class=\"skill-report\"><h3>{}<span class=\"h3-meta\">{} 分 · 等级 {}</span></h3>\n",
+            "<article class=\"skill-report\"><h3>{}<span class=\"h3-meta\">{}{} 分 · 等级 {}</span></h3>\n",
             esc(&sk.skill_name),
+            kind_chip,
             sk.score,
             sk.grade
         ));
@@ -940,6 +953,7 @@ h3{font-family:var(--serif);font-size:22px;font-weight:600;margin:0 0 14px;
   padding-bottom:10px;border-bottom:1px solid var(--color-border);
   display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .h3-meta{font-family:var(--sans);font-size:13px;color:var(--color-muted);font-weight:400}
+.kind-tag{font-family:var(--sans);font-size:11px;font-weight:500;letter-spacing:.12em;color:var(--color-accent);border:1px solid var(--color-border);border-radius:99px;padding:1px 9px;margin-right:.8em}
 .findings{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .finding{background:var(--color-surface);border:1px solid var(--color-border);
   border-radius:8px;padding:16px 20px;transition:transform var(--ease) 160ms,box-shadow 160ms}

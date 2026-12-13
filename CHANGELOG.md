@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Standalone skill types.** Executables (`.exe` `.dll` `.com` `.scr` `.jar`,
+  native ELF / Mach-O, extensionless Linux runners) and scripts (`.ps1`
+  `.bat` `.cmd` `.sh` `.py` `.js` `.rb` `.lua` …) outside SKILL.md packages are
+  now discovered and audited as skills — security rules only (structure rules
+  stay package-specific). Binaries are scanned through built-in string
+  extraction (ASCII + UTF-16LE, 10 MB cap); text scripts keep real line
+  numbers. Binaries inside a package are strings-scanned too. JSON reports
+  gain a `kind` field (`package` / `standalone`).
+
 ## [2.1.2] - 2026-12-13
 
 ### Fixed

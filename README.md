@@ -21,6 +21,20 @@ Agent Skills — reusable `SKILL.md` packages understood by Claude Code, Codex C
 
 ---
 
+## Supported skill forms
+
+| Form | How it is audited |
+|------|-------------------|
+| **SKILL.md packages** (a `SKILL.md` directory with scripts/assets) | Full audit: structure + security + consistency |
+| **Standalone executables** (`.exe` `.dll` `.com` `.scr` `.jar`, native ELF / Mach-O binaries, extensionless Linux runners) | Security audit via embedded strings (ASCII + UTF-16LE) |
+| **Standalone scripts** (`.ps1` `.bat` `.cmd` `.sh` `.bash` `.py` `.js` `.rb` `.lua` …) | Security audit with real line numbers |
+
+Security coverage for every form: hard-coded credentials/tokens, dangerous
+commands (`chmod 777`, `rm -rf /`, pipe-to-shell, reverse shells) and
+prompt-injection patterns. Structure rules (frontmatter quality) apply to
+SKILL.md packages only — an executable is not penalised for lacking one.
+Binaries **inside** a package are strings-scanned too (up to 10 MB per file).
+
 ## What it checks
 
 | ID | Category | Severity | What it catches |

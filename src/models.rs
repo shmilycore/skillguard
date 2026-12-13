@@ -118,11 +118,29 @@ impl Finding {
     }
 }
 
+/// What form a skill comes in: a SKILL.md package or a standalone file
+/// (executable / script) audited on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkillKind {
+    Package,
+    Standalone,
+}
+
+impl SkillKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SkillKind::Package => "package",
+            SkillKind::Standalone => "standalone",
+        }
+    }
+}
+
 /// Audit result for a single skill directory.
 #[derive(Debug, Clone)]
 pub struct SkillResult {
     pub skill_path: String,
     pub skill_name: String,
+    pub kind: SkillKind,
     pub findings: Vec<Finding>,
     pub files_scanned: Vec<String>,
     pub score: i32,

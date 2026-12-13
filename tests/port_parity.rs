@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use skillguard::frontmatter::{parse_frontmatter, Frontmatter};
-use skillguard::models::{Category, Finding, ScanResult, Severity, SkillResult};
+use skillguard::models::{Category, Finding, ScanResult, Severity, SkillKind, SkillResult};
 use skillguard::report::render;
 use skillguard::rules::base::{redact, ScanContext, SourceFile};
 use skillguard::rules::{all_rules, rule_by_id};
@@ -571,6 +571,7 @@ fn test_text_report_severity_column_width() {
         skills: vec![SkillResult {
             skill_path: "p".to_string(),
             skill_name: "s".to_string(),
+            kind: SkillKind::Package,
             findings: vec![Finding {
                 rule_id: "SEC001".to_string(),
                 severity: Severity::Critical,

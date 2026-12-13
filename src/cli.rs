@@ -18,6 +18,11 @@ skillguard - Security & quality auditor for Agent Skills (SKILL.md packages).
 Finds credential leakage, dangerous commands, prompt-injection patterns and
 description/code mismatches.
 
+Supported skill forms:
+  SKILL.md packages (full audit) and standalone executables/scripts
+  (.exe .dll .bat .cmd .ps1 .sh .py .js .jar, native ELF/Mach-O binaries...)
+  audited via embedded strings — security rules only.
+
 Usage:
   skillguard scan <path> [options]   scan one skill, or a tree of skills
   skillguard report <path> [options] scan and open an HTML report in the browser
