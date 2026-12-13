@@ -129,7 +129,7 @@ Exit codes: `0` clean (or `--fail-on none`), `1` findings at/above the threshold
 ### Sample output
 
 ```
-skillguard 2.1.1  —  agent skill audit
+skillguard 2.1.2  —  agent skill audit
 target: ./tests/fixtures
 
 leaky-skill  [F · 0/100]
