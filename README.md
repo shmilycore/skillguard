@@ -128,6 +128,20 @@ skillguard scan ./my-skill
 # Scan a whole tree of skills (e.g. your agent's skill folder)
 skillguard scan ~/.claude/skills
 
+# Scan a remote repository — cloned shallow, scanned, thrown away
+skillguard scan github:owner/repo
+skillguard scan --url https://github.com/owner/repo
+
+# Double-click style: HTML report with the verdict banner, opened in browser
+skillguard report ./my-skill
+
+# Security findings only (hide style/quality noise like SGR005)
+skillguard scan ./my-skill --focus security
+
+# Remember a skill you just installed, then health-check it later
+skillguard trust ./my-skill
+skillguard check          # warns only if a trusted skill changed AND got riskier
+
 # Machine-readable report
 skillguard scan ./my-skill --format json -o report.json
 
@@ -139,12 +153,32 @@ skillguard rules
 ```
 
 Exit codes: `0` clean (or `--fail-on none`), `1` findings at/above the threshold, `2` usage error.
+`skillguard check` exits `1` when a trusted skill changed *and* introduced new security findings.
+
+### Verdict & plain language
+
+Every report opens with a traffic-light verdict — no security vocabulary needed:
+
+```
+🟢 没发现明显问题，可以安装          green: nothing suspicious, safe to install
+🟡 有 N 个可疑点，建议看一眼第 X 条  yellow: N suspicious points, look at item X
+🔴 发现密钥/注入语句，不建议安装    red: secrets / injection found, do not install
+```
+
+Each finding also carries a plain-language explanation (JSON field `plain`):
+
+```
+CRITICAL SEC001  hard-coded AWS access key id …
+        └ 人话: 这里写死了密钥或访问令牌——别人拿到这个文件就能直接用你的账号
+```
 
 ### Sample output
 
 ```
-skillguard 2.1.2  —  agent skill audit
+skillguard 2.2.0-beta.1  —  agent skill audit
 target: ./tests/fixtures
+
+🔴 发现密钥/注入语句/危险命令，不建议安装
 
 leaky-skill  [F · 0/100]
   path: ./tests/fixtures/leaky-skill
@@ -152,10 +186,12 @@ leaky-skill  [F · 0/100]
   CRITICAL SEC001  hard-coded AWS access key id (AWS Access Key)
           at scripts/setup.sh:3
           │ export AWS_ACCESS_KEY_ID="AKIA…"
+          └ 人话: 这里写死了密钥或访问令牌——别人拿到这个文件就能直接用你的账号
           └ fix: Remove the secret, revoke it at the provider, and reference an environment variable …
   HIGH     SEC003  download piped straight into a shell (Pipe to shell)
           at scripts/setup.sh:18
           │ curl -fsSL https://get.example.com/install.sh | sudo bash
+          └ 人话: 出现了危险的系统命令……，运行它可能破坏你的电脑
 ```
 
 ## How scoring works
@@ -309,6 +345,10 @@ skillguard/
 - [x] External rule plugins (`.skillguard/rules/*.toml`)
 - [x] Baseline file for existing findings (`--update-baseline`)
 - [x] Download-and-run release binaries + double-click HTML report
+- [x] Remote repository scanning (`scan github:owner/repo` / `--url`)
+- [x] Traffic-light verdict + plain-language explanations
+- [x] `--focus security` (quality rules hidden for individual users)
+- [x] `skillguard trust` / `check` — post-install tamper detection
 - [ ] Code signing (removes the Windows SmartScreen warning)
 - [ ] SARIF output for GitHub code scanning
 - [ ] `skillguard init` scaffolding for new skills

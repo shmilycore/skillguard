@@ -118,6 +118,49 @@ impl Finding {
     }
 }
 
+/// Which rule categories a scan reports. Quality categories (structure /
+/// consistency) are noise for individual users, so `report` and the
+/// double-click flow default to `Security`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Focus {
+    /// Every rule (default for `scan`, keeps CI behaviour unchanged).
+    #[default]
+    All,
+    /// Only security findings (secrets / dangerous commands / injection).
+    Security,
+    /// Only quality findings (structure + consistency).
+    Quality,
+}
+
+impl Focus {
+    pub fn from_string(value: &str) -> Option<Focus> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "all" => Some(Focus::All),
+            "security" | "sec" => Some(Focus::Security),
+            "quality" | "qual" => Some(Focus::Quality),
+            _ => None,
+        }
+    }
+
+    /// True when a finding of this category should be kept.
+    pub fn keeps(self, category: Category) -> bool {
+        match self {
+            Focus::All => true,
+            Focus::Security => category == Category::Security,
+            Focus::Quality => category != Category::Security,
+        }
+    }
+
+    /// Short label for report footers ("only security findings shown").
+    pub fn label(self) -> &'static str {
+        match self {
+            Focus::All => "all",
+            Focus::Security => "security only",
+            Focus::Quality => "quality only",
+        }
+    }
+}
+
 /// What form a skill comes in: a SKILL.md package or a standalone file
 /// (executable / script) audited on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

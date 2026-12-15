@@ -4,6 +4,7 @@
 
 | Version | Supported |
 |---------|-----------|
+| 2.2.x   | ✅ (beta)  |
 | 2.1.x   | ✅        |
 | 2.0.x   | ✅        |
 | 1.0.x   | ❌ (EOL — Python implementation, superseded by 2.x) |

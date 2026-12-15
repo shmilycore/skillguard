@@ -27,7 +27,7 @@ pub struct Baseline {
     pub entries: Vec<BaselineEntry>,
 }
 
-fn fnv1a64(data: &[u8]) -> u64 {
+pub(crate) fn fnv1a64(data: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for &b in data {
         h ^= b as u64;

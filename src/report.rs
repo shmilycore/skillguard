@@ -14,6 +14,7 @@ const RESET: &str = "\u{1b}[0m";
 const BOLD: &str = "\u{1b}[1m";
 const DIM: &str = "\u{1b}[2m";
 const GREEN: &str = "\u{1b}[92m";
+const YELLOW: &str = "\u{1b}[93m";
 const RED: &str = "\u{1b}[91m";
 
 fn sev_color(sev: Severity) -> &'static str {
@@ -128,6 +129,31 @@ fn write_scan_result(out: &mut String, result: &ScanResult, level: usize) {
         out.push(']');
     }
     out.push_str(",\n");
+    // Traffic-light verdict + plain headline for non-developer consumers.
+    let all: Vec<crate::models::Finding> = result
+        .skills
+        .iter()
+        .flat_map(|s| s.findings.iter().cloned())
+        .collect();
+    let verdict = crate::plain::Verdict::from_findings(&all);
+    indent(out, lvl);
+    out.push_str("\"verdict\": {\n");
+    indent(out, lvl + 1);
+    out.push_str(&format!("\"level\": \"{}\",\n", verdict.level.as_str()));
+    indent(out, lvl + 1);
+    out.push_str("\"headline\": ");
+    json_str(out, &verdict.headline);
+    out.push_str(",\n");
+    indent(out, lvl + 1);
+    out.push_str(&format!(
+        "\"watch_index\": {}\n",
+        match verdict.watch_index {
+            Some(n) => n.to_string(),
+            None => "null".to_string(),
+        }
+    ));
+    indent(out, lvl);
+    out.push_str("},\n");
     indent(out, lvl);
     out.push_str("\"totals\": {\n");
     let l2 = lvl + 1;
@@ -258,6 +284,10 @@ fn write_skill(out: &mut String, skill: &SkillResult, level: usize) {
             json_str(out, &f.message);
             out.push_str(",\n");
             indent(out, fl);
+            out.push_str("\"plain\": ");
+            json_str(out, crate::plain::explain(&f.rule_id, f.category));
+            out.push_str(",\n");
+            indent(out, fl);
             out.push_str("\"file\": ");
             json_str(out, &f.file);
             out.push_str(",\n");
@@ -339,6 +369,22 @@ pub fn render_text(result: &ScanResult, color: Option<bool>) -> String {
         ));
         return lines.join("\n");
     }
+
+    // Traffic-light verdict first: the one line a normal user reads.
+    let verdict = crate::plain::Verdict::from_findings(
+        &result
+            .skills
+            .iter()
+            .flat_map(|s| s.findings.iter().cloned())
+            .collect::<Vec<_>>(),
+    );
+    let v_color = match verdict.level {
+        crate::plain::VerdictLevel::Green => GREEN,
+        crate::plain::VerdictLevel::Yellow => YELLOW,
+        crate::plain::VerdictLevel::Red => RED,
+    };
+    lines.push(c(&verdict.headline, &format!("{BOLD}{v_color}"), usec));
+    lines.push(String::new());
 
     for skill in &result.skills {
         lines.extend(render_skill(skill, usec));
@@ -427,6 +473,14 @@ fn render_skill(skill: &SkillResult, usec: bool) -> Vec<String> {
         if let Some(sn) = &f.snippet {
             lines.push(c(&format!("          \u{2502} {sn}"), DIM, usec));
         }
+        lines.push(c(
+            &format!(
+                "          \u{2514} \u{4eba}\u{8bdd}: {}",
+                crate::plain::explain(&f.rule_id, f.category)
+            ),
+            DIM,
+            usec,
+        ));
         if let Some(rem) = &f.remediation {
             lines.push(c(&format!("          \u{2514} fix: {rem}"), DIM, usec));
         }
@@ -453,6 +507,13 @@ pub fn render_markdown(result: &ScanResult) -> String {
         result.total_count(Severity::Medium),
         result.total_count(Severity::Low),
     ));
+    let all_findings: Vec<crate::models::Finding> = result
+        .skills
+        .iter()
+        .flat_map(|s| s.findings.iter().cloned())
+        .collect();
+    let verdict = crate::plain::Verdict::from_findings(&all_findings);
+    lines.push(format!("- **Verdict:** {}", verdict.headline));
     lines.push(String::new());
 
     for skill in &result.skills {
@@ -472,8 +533,8 @@ pub fn render_markdown(result: &ScanResult) -> String {
             lines.push(String::new());
             continue;
         }
-        lines.push("| Severity | Rule | Message | Location |".to_string());
-        lines.push("|---|---|---|---|".to_string());
+        lines.push("| Severity | Rule | Message | Plain language | Location |".to_string());
+        lines.push("|---|---|---|---|---|".to_string());
         for f in &skill.findings {
             let loc = match f.line {
                 Some(n) => format!("`{}` line {n}", f.file),
@@ -485,11 +546,13 @@ pub fn render_markdown(result: &ScanResult) -> String {
             } else {
                 msg
             };
+            let plain = crate::plain::explain(&f.rule_id, f.category).replace('|', "\\|");
             lines.push(format!(
-                "| {} | `{}` | {} | {} |",
+                "| {} | `{}` | {} | {} | {} |",
                 f.severity.as_str(),
                 f.rule_id,
                 msg,
+                plain,
                 loc
             ));
         }
@@ -642,6 +705,23 @@ pub fn render_html(result: &ScanResult, compare: Option<&CompareReport>) -> Stri
     ));
     s.push_str("</header>\n<main>\n");
 
+    // ---- traffic-light verdict: the one line a normal user reads first ----
+    let all_findings: Vec<crate::models::Finding> = result
+        .skills
+        .iter()
+        .flat_map(|s| s.findings.iter().cloned())
+        .collect();
+    let verdict = crate::plain::Verdict::from_findings(&all_findings);
+    let vcls = match verdict.level {
+        crate::plain::VerdictLevel::Green => "verdict-good",
+        crate::plain::VerdictLevel::Yellow => "verdict-warn",
+        crate::plain::VerdictLevel::Red => "verdict-bad",
+    };
+    s.push_str(&format!(
+        "<section class=\"reveal\"><div class=\"verdict {vcls}\" role=\"status\">{}</div></section>\n",
+        esc(&verdict.headline)
+    ));
+
     // ---- 01 score card -----------------------------------------------------
     s.push_str("<section class=\"reveal\"><h2><span class=\"num\">01</span>评分卡</h2>\n");
     s.push_str("<div class=\"score-grid\">\n<div class=\"score-hero\">\n");
@@ -788,6 +868,10 @@ pub fn render_html(result: &ScanResult, compare: Option<&CompareReport>) -> Stri
                 s.push_str(&format!(
                     "<p class=\"finding-msg\">{}</p>\n",
                     esc(&f.message)
+                ));
+                s.push_str(&format!(
+                    "<p class=\"finding-plain\">白话：{}</p>\n",
+                    esc(crate::plain::explain(&f.rule_id, f.category))
                 ));
                 let loc = match f.line {
                     Some(n) => format!("{}:{n}", f.file),
@@ -964,10 +1048,16 @@ h3{font-family:var(--serif);font-size:22px;font-weight:600;margin:0 0 14px;
 .pill-old{font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--color-muted);
   border:1px solid var(--color-border);border-radius:99px;padding:1px 9px}
 .finding-msg{margin:10px 0 4px;font-size:15px}
+.finding-plain{margin:2px 0 0;font-size:13px;color:var(--color-muted);line-height:1.65}
 .finding-loc{margin:0;font-family:var(--mono);font-size:12px;color:var(--color-muted)}
 .finding-fix{margin:10px 0 0;font-size:13.5px;color:var(--color-muted);
   padding-left:14px;border-left:2px solid var(--color-accent)}
 .finding-fix span{font-weight:600;color:var(--color-accent);margin-right:.8em;letter-spacing:.08em}
+.verdict{display:flex;align-items:center;gap:14px;border-radius:12px;padding:22px 26px;
+  font-size:21px;font-weight:600;line-height:1.5;margin:0 0 8px}
+.verdict-good{background:#e7f4ea;color:#14532d;border:1px solid #b7ddc2}
+.verdict-warn{background:#faf3dd;color:#7a5c12;border:1px solid #e8d9a0}
+.verdict-bad{background:#fbe9e5;color:#7f241b;border:1px solid #eec3bb}
 .clean{color:#15803d;font-weight:600}
 .empty{color:var(--color-muted)}
 .skill-error{color:var(--sev-critical);font-weight:600}

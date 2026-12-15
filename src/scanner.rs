@@ -415,6 +415,8 @@ pub struct ScanOptions {
     pub baseline: Option<crate::baseline::Baseline>,
     /// Rule ids that must never run (CLI-level, merged with config).
     pub ignore_rules: Vec<String>,
+    /// Report only these rule categories (default: everything).
+    pub focus: crate::models::Focus,
 }
 
 /// Scan one skill or a tree of skills under `target`.
@@ -461,6 +463,15 @@ pub fn scan_path(target: &Path, opts: &ScanOptions) -> Result<ScanResult, String
     if let Some(baseline) = &opts.baseline {
         for skill in &mut result.skills {
             baseline.mark(&mut skill.findings);
+        }
+    }
+    // Focus filter: drop findings outside the requested categories and
+    // re-score so the visible grade matches what the report shows.
+    if opts.focus != crate::models::Focus::All {
+        for skill in &mut result.skills {
+            skill.findings.retain(|f| opts.focus.keeps(f.category));
+            skill.score = compute_score(&skill.findings);
+            skill.grade = grade_for(skill.score);
         }
     }
     Ok(result)

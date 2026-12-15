@@ -118,6 +118,20 @@ skillguard scan ./my-skill
 # 扫描整棵技能树（例如智能体的技能目录）
 skillguard scan ~/.claude/skills
 
+# 扫描远程仓库——浅克隆、扫描、即走（需要 git）
+skillguard scan github:owner/repo
+skillguard scan --url https://github.com/owner/repo
+
+# 双击同款：生成带红绿灯判定的 HTML 报告并在浏览器打开
+skillguard report ./my-skill
+
+# 只看安全问题（隐藏 SGR005 这类质量规范噪音）
+skillguard scan ./my-skill --focus security
+
+# 装完记录指纹，之后随手体检"防变卦"
+skillguard trust ./my-skill
+skillguard check          # 只有"被改动过且出现新安全告警"才提醒
+
 # 输出 JSON 报告
 skillguard scan ./my-skill --format json -o report.json
 
@@ -129,6 +143,24 @@ skillguard rules
 ```
 
 退出码：`0` 通过（或 `--fail-on none`）、`1` 存在达到阈值的发现、`2` 参数错误。
+`skillguard check` 在"已信任技能被改动且引入新安全告警"时退出码为 `1`。
+
+### 红绿灯判定与白话解释
+
+每份报告顶部先给一句人话结论，不用懂安全术语：
+
+| 判定 | 含义 |
+|------|------|
+| 🟢 没发现明显问题，可以安装 | 干净 |
+| 🟡 有 N 个可疑点，建议看一眼第 X 条 | 有疑点但不危险 |
+| 🔴 发现密钥/注入语句/危险命令，不建议安装 | 别装 |
+
+每条问题还配一句白话解释（JSON 里是 `plain` 字段）：
+
+```
+CRITICAL SEC001  hard-coded AWS access key id …
+        └ 人话: 这里写死了密钥或访问令牌——别人拿到这个文件就能直接用你的账号
+```
 
 ## 评分规则
 
@@ -268,6 +300,10 @@ skillguard/
 - [x] 外部规则插件（`.skillguard/rules/*.toml`）
 - [x] baseline 基线文件（`--update-baseline`）
 - [x] 下载即用的 Release 二进制 + 双击 HTML 报告
+- [x] 远程仓库扫描（`scan github:owner/repo` / `--url`）
+- [x] 红绿灯判定 + 白话解释
+- [x] `--focus security`（个人使用默认隐藏质量类规则）
+- [x] `skillguard trust` / `check` 防变卦体检
 - [ ] 代码签名（消除 Windows SmartScreen 警告）
 - [ ] SARIF 输出，接入 GitHub code scanning
 - [ ] `skillguard init` 新技能脚手架

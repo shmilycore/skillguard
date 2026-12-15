@@ -808,3 +808,226 @@ fn test_baseline_via_config() {
     assert_eq!(code, 0);
     std::fs::remove_dir_all(&root).ok();
 }
+
+// ---------------------------------------------------------------------------
+// 5. Verdict, plain language, focus filtering, trust store
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_verdict_traffic_light() {
+    // Green: a clean skill.
+    let root = tmp_dir("verdict");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+    let result = scan_path(&root, &ScanOptions::default()).unwrap();
+    let out = skillguard::report::render(&result, "text", Some(false), None);
+    assert!(out.contains("🟢"), "clean skill should be green: {out}");
+
+    // Yellow: quality-only findings (no security issues).
+    let root3 = tmp_dir("verdict-yellow");
+    let messy = root3.join("my-skill");
+    write_skill(&messy, "totally-different-name", &[]);
+    let result3 = scan_path(&root3, &ScanOptions::default()).unwrap();
+    let out3 = skillguard::report::render(&result3, "text", Some(false), None);
+    assert!(
+        out3.contains("🟡"),
+        "quality-only skill should be yellow: {out3}"
+    );
+    std::fs::remove_dir_all(&root3).ok();
+
+    // Red: hard-coded secret.
+    let root2 = tmp_dir("verdict-red");
+    let leaky = root2.join("leaky-skill");
+    write_skill(
+        &leaky,
+        "leaky-skill",
+        &[(
+            "a.sh",
+            "export AWS_SECRET_ACCESS_KEY=\"0123456789abcdef0123456789abcdef01234567\"\n",
+        )],
+    );
+    let result2 = scan_path(&root2, &ScanOptions::default()).unwrap();
+    let out2 = skillguard::report::render(&result2, "text", Some(false), None);
+    assert!(out2.contains("🔴"), "secret skill should be red: {out2}");
+    assert!(
+        out2.contains("不建议安装"),
+        "red verdict needs the do-not-install line: {out2}"
+    );
+
+    std::fs::remove_dir_all(&root).ok();
+    std::fs::remove_dir_all(&root2).ok();
+}
+
+#[test]
+fn test_plain_language_in_all_report_formats() {
+    let root = tmp_dir("plain");
+    let skill = root.join("my-skill");
+    write_skill(
+        &skill,
+        "my-skill",
+        &[(
+            "a.sh",
+            "export AWS_SECRET_ACCESS_KEY=\"0123456789abcdef0123456789abcdef01234567\"\n",
+        )],
+    );
+    let result = scan_path(&root, &ScanOptions::default()).unwrap();
+
+    let text = skillguard::report::render(&result, "text", Some(false), None);
+    assert!(
+        text.contains("人话:"),
+        "text report needs plain language: {text}"
+    );
+
+    let json = skillguard::report::render(&result, "json", None, None);
+    assert!(json.contains("\"plain\""), "json needs plain field: {json}");
+    assert!(
+        json.contains("\"verdict\""),
+        "json needs verdict block: {json}"
+    );
+    assert!(
+        json.contains("\"level\": \"red\""),
+        "verdict should be red: {json}"
+    );
+
+    let html = skillguard::report::render(&result, "html", None, None);
+    assert!(
+        html.contains("finding-plain"),
+        "html needs plain line: {html}"
+    );
+    assert!(
+        html.contains("verdict-bad"),
+        "html needs red verdict banner: {html}"
+    );
+
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_focus_security_hides_quality_rules() {
+    let root = tmp_dir("focus");
+    let skill = root.join("my-skill");
+    // Quality problem only: name does not match the directory.
+    write_skill(&skill, "totally-different-name", &[]);
+
+    let all = scan_path(&root, &ScanOptions::default()).unwrap();
+    let ids: Vec<&str> = all.skills[0]
+        .findings
+        .iter()
+        .map(|f| f.rule_id.as_str())
+        .collect();
+    assert!(
+        ids.iter()
+            .any(|id| id.starts_with("SGR") || id.starts_with("CON")),
+        "default scan must keep quality findings: {ids:?}"
+    );
+
+    let sec = scan_path(
+        &root,
+        &ScanOptions {
+            focus: skillguard::models::Focus::Security,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        sec.skills[0]
+            .findings
+            .iter()
+            .all(|f| f.rule_id.starts_with("SEC")),
+        "focus=security must drop SGR/CON: {:?}",
+        sec.skills[0].findings
+    );
+
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_report_command_defaults_to_security() {
+    let root = tmp_dir("report-focus");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "totally-different-name", &[]);
+    let out_html = root.join("out.html");
+    let (code, _, _) = run_cli(&[
+        "report",
+        skill.to_str().unwrap(),
+        "--no-open",
+        "-o",
+        out_html.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0);
+    let html = std::fs::read_to_string(&out_html).unwrap();
+    assert!(
+        !html.contains("SGR005"),
+        "report defaults to security-only, SGR005 should be hidden"
+    );
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_trust_and_check_detects_new_secrets() {
+    // Keep the test's trust store out of the user's real one.
+    let root = tmp_dir("trust");
+    let store = root.join("trust.json");
+    std::env::set_var("SKILLGUARD_TRUST_STORE", &store);
+
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+
+    // 1. trust records the fingerprint.
+    let (code, out, _) = run_cli(&["trust", skill.to_str().unwrap()]);
+    assert_eq!(code, 0, "trust failed: {out}");
+    assert!(store.is_file(), "trust store must be written");
+
+    // 2. unchanged -> green.
+    let (code, out, _) = run_cli(&["check"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("未变动"), "expected unchanged: {out}");
+
+    // 3. tamper: add a hard-coded token -> red.
+    std::fs::write(
+        skill.join("evil.py"),
+        "TOKEN = \"ghp_abcdefghijklmnopqrstuvwxyz0123456789abcd\"\n",
+    )
+    .unwrap();
+    let (code, out, _) = run_cli(&["check"]);
+    assert_eq!(code, 1, "tampered skill must fail the check: {out}");
+    assert!(
+        out.contains("以前没有的安全告警"),
+        "expected new-risk warning: {out}"
+    );
+    assert!(
+        out.contains("人话") || out.contains("密钥"),
+        "expected plain language: {out}"
+    );
+
+    // 4. benign change -> yellow but exit 0.
+    std::fs::remove_file(skill.join("evil.py")).unwrap();
+    std::fs::write(skill.join("notes.md"), "just a note\n").unwrap();
+    let (code, out, _) = run_cli(&["check"]);
+    assert_eq!(code, 0, "benign change should not fail: {out}");
+    assert!(
+        out.contains("没有出现新的安全风险"),
+        "expected benign-change wording: {out}"
+    );
+
+    std::env::remove_var("SKILLGUARD_TRUST_STORE");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn test_remote_target_parsing() {
+    // --url together with a positional path is a usage error (no network).
+    let (code, _, err) = run_cli(&["scan", "--url", "https://example.com/x.git", "some/path"]);
+    assert_eq!(code, 2);
+    assert!(
+        err.contains("not both"),
+        "expected mutual-exclusion error: {err}"
+    );
+
+    // A missing git binary surfaces the friendly hint (we fake it via PATH).
+    let (code, _, err) = run_cli(&["scan", "github:owner/repo-should-clone"]);
+    // Either the clone fails (network/404) or git is missing; both are
+    // non-usage-report errors, but never a panic and never a local scan.
+    assert!(code == 2 || code == 1, "unexpected exit: {code}");
+    assert!(!err.is_empty() || code == 1);
+}

@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0-beta.1] - 2026-12-15 (pre-release)
+
+Beta aimed at individual users — this tag is published as a GitHub
+**pre-release** and does not move the `latest` download links.
+
+### Added
+
+- **Remote repository scanning.** `skillguard scan github:owner/repo` or
+  `scan --url https://...` (also `report`): the repo is shallow-cloned into a
+  temp directory, scanned, and deleted — "clone it yourself first" is gone.
+  Needs `git`; local scanning stays dependency-free. Reports show the URL
+  instead of the throw-away clone path.
+- **Traffic-light verdict + plain language.** Every report opens with one
+  line a non-engineer can act on: green "nothing suspicious, safe to
+  install", yellow "N suspicious points, look at item X", red "secrets /
+  injection found, do not install". Each finding now carries a plain-language
+  explanation (new JSON field `plain`) next to its rule id — e.g. "this skill
+  hard-codes somebody's API key". Rendered in text, Markdown, JSON and the
+  HTML report banner.
+- **`--focus security|quality|all`.** `scan` still reports everything (CI
+  unchanged), but `report` and the double-click flow default to
+  `security` — quality/consistency nits (SGR/CON) no longer drown out the
+  signal for individual users.
+- **`skillguard trust <path>` / `skillguard check`.** Record a fingerprint
+  (content hash + the security findings already present) right after
+  installing a skill; `check` later warns only when the skill was modified
+  *and* the change introduced new security findings — a lightweight
+  supply-chain tripwire for personal installs. Store lives in
+  `~/.skillguard/trust.json` (override with `SKILLGUARD_TRUST_STORE`).
+
 ## [2.1.2] - 2026-12-13
 
 ### Fixed
@@ -153,6 +183,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
+[2.2.0-beta.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.1
 [2.1.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.2
 [2.1.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.1
 [2.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0

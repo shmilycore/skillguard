@@ -9,9 +9,11 @@ pub mod config;
 pub mod frontmatter;
 pub mod json;
 pub mod models;
+pub mod plain;
 pub mod report;
 pub mod rules;
 pub mod scanner;
+pub mod trust;
 
 /// Package version (kept in sync with Cargo.toml).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

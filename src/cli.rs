@@ -24,19 +24,35 @@ Supported skill forms:
   audited via embedded strings — security rules only.
 
 Usage:
-  skillguard scan <path> [options]   scan one skill, or a tree of skills
-  skillguard report <path> [options] scan and open an HTML report in the browser
+  skillguard scan <path|url> [options]   scan a skill, a tree, or a remote repo
+  skillguard report <path|url> [options] scan and open an HTML report
+  skillguard trust <path>                remember a skill you just installed
+  skillguard check [path]                re-check trusted skills for changes
   skillguard rules [--format text|json] [--path <dir>]
   skillguard version
 
+Remote targets (needs git; the repo is cloned shallow, scanned, then removed):
+  skillguard scan github:owner/repo
+  skillguard scan --url https://github.com/owner/repo
+  skillguard report github:owner/repo
+
 Double-clicking skillguard.exe opens an interactive scan (no arguments, no
 terminal needed): drop a folder in, get an HTML report in your browser.
+
+Every report opens with a traffic-light verdict:
+  green  nothing suspicious found, safe to install
+  yellow N suspicious points, explained in plain language
+  red    secrets / injection found, do not install
 
 Scan options:
   --format text|json|markdown|html  output format (default: text)
   --output, -o <file>           write the report to a file
   --compare <file>              previous JSON report to diff against
                                 (trend section in --format html)
+  --url <url>                   scan a remote git repository
+  --focus security|quality|all  which findings to report (default: all for
+                                scan; report & double-click default to
+                                security — quality/consistency rules hidden)
   --fail-on <severity>          exit 1 on NEW findings at/above severity:
                                 none|info|low|medium|high|critical
                                 (default: medium, or the `fail_on` in
@@ -52,6 +68,12 @@ Scan options:
                                 (implies a zero exit code)
   --quiet, -q                   suppress the report body
   --no-color                    disable ANSI colours
+
+Trust store (~/.skillguard/trust.json):
+  skillguard trust <path>       record the skill's fingerprint + the security
+                                findings it already has
+  skillguard check              warn when a trusted skill changed AND the
+                                change introduced new security findings
 
 Project files:
   .skillguard.toml              fail_on, baseline, ignore_rules, exclude,
@@ -86,6 +108,8 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         "rules" => cmd_rules(&args[i + 1..], out, err),
         "scan" => cmd_scan(&args[i + 1..], out, err),
         "report" => cmd_report(&args[i + 1..], out, err),
+        "trust" => cmd_trust(&args[i + 1..], out, err),
+        "check" => cmd_check(&args[i + 1..], out, err),
         "help" | "--help" | "-h" => {
             let _ = write!(out, "{HELP}");
             EXIT_OK
@@ -95,6 +119,72 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             let _ = write!(err, "{HELP}");
             EXIT_USAGE
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Remote targets (github:owner/repo | https://... | git@...)
+// ---------------------------------------------------------------------------
+
+/// True when the argument names a remote git repository rather than a path.
+fn is_remote_spec(s: &str) -> bool {
+    s.starts_with("github:")
+        || s.starts_with("https://")
+        || s.starts_with("http://")
+        || s.starts_with("git@")
+        || s.starts_with("ssh://")
+        || s.starts_with("git://")
+}
+
+/// `github:owner/repo` -> `https://github.com/owner/repo.git`; else as-is.
+fn remote_url(spec: &str) -> String {
+    if let Some(rest) = spec.strip_prefix("github:") {
+        let rest = rest.trim().trim_end_matches(".git").trim_end_matches('/');
+        format!("https://github.com/{rest}.git")
+    } else {
+        spec.to_string()
+    }
+}
+
+/// Shallow clone that deletes itself when dropped ("scan and walk away").
+struct RemoteClone {
+    dir: std::path::PathBuf,
+}
+
+impl Drop for RemoteClone {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn clone_remote(spec: &str) -> Result<RemoteClone, String> {
+    let url = remote_url(spec);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let dir =
+        std::env::temp_dir().join(format!("skillguard-remote-{}-{stamp}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = std::process::Command::new("git")
+        .arg("clone")
+        .arg("--depth")
+        .arg("1")
+        .arg("--quiet")
+        .arg(&url)
+        .arg(&dir)
+        .output();
+    match out {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(
+            "远程扫描需要 git（https://git-scm.com/downloads）。本地文件/文件夹扫描不受影响。"
+                .to_string(),
+        ),
+        Err(e) => Err(format!("无法运行 git：{e}")),
+        Ok(o) if !o.status.success() => Err(format!(
+            "克隆失败（{url}）：{}",
+            String::from_utf8_lossy(&o.stderr).trim()
+        )),
+        Ok(_) => Ok(RemoteClone { dir }),
     }
 }
 
@@ -255,6 +345,8 @@ struct ScanArgs {
     baseline: Option<String>,
     update_baseline: bool,
     compare: Option<String>,
+    focus: Option<String>,
+    url: Option<String>,
 }
 
 fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -272,6 +364,8 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         baseline: None,
         update_baseline: false,
         compare: None,
+        focus: None,
+        url: None,
     };
 
     let mut i = 0usize;
@@ -279,7 +373,7 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         let a = args[i].as_str();
         match a {
             "--format" | "--output" | "-o" | "--fail-on" | "--exclude" | "--ignore-rule"
-            | "--config" | "--baseline" | "--compare" => {
+            | "--config" | "--baseline" | "--compare" | "--focus" | "--url" => {
                 i += 1;
                 if i >= args.len() {
                     let _ = writeln!(err, "error: {a} needs a value");
@@ -295,6 +389,8 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                     "--config" => parsed.config = Some(val),
                     "--baseline" => parsed.baseline = Some(val),
                     "--compare" => parsed.compare = Some(val),
+                    "--focus" => parsed.focus = Some(val),
+                    "--url" => parsed.url = Some(val),
                     _ => unreachable!(),
                 }
             }
@@ -328,6 +424,10 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             s if s.starts_with("--compare=") => {
                 parsed.compare = Some(s["--compare=".len()..].to_string())
             }
+            s if s.starts_with("--focus=") => {
+                parsed.focus = Some(s["--focus=".len()..].to_string())
+            }
+            s if s.starts_with("--url=") => parsed.url = Some(s["--url=".len()..].to_string()),
             s if s.starts_with('-') => {
                 let _ = writeln!(err, "error: unknown option {s:?}");
                 return EXIT_USAGE;
@@ -343,13 +443,50 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         i += 1;
     }
 
-    let path = match parsed.path {
+    // The scan target: a local path, or `--url` / `github:owner/repo`.
+    let spec = match parsed.url.clone().or_else(|| parsed.path.clone()) {
         Some(p) => p,
         None => {
-            let _ = writeln!(err, "error: scan requires a path argument");
+            let _ = writeln!(err, "error: scan requires a path or --url argument");
             let _ = write!(err, "{HELP}");
             return EXIT_USAGE;
         }
+    };
+    if parsed.url.is_some() && parsed.path.is_some() {
+        let _ = writeln!(err, "error: give either a path or --url, not both");
+        return EXIT_USAGE;
+    }
+
+    let focus = match &parsed.focus {
+        Some(v) => match crate::models::Focus::from_string(v) {
+            Some(f) => f,
+            None => {
+                let _ = writeln!(
+                    err,
+                    "error: unknown --focus value {v:?}; expected security|quality|all"
+                );
+                return EXIT_USAGE;
+            }
+        },
+        // `scan` keeps reporting everything: CI behaviour must not change.
+        None => crate::models::Focus::All,
+    };
+
+    // Remote repo: shallow-clone into a temp dir that cleans itself up.
+    let remote = if is_remote_spec(&spec) {
+        match clone_remote(&spec) {
+            Ok(c) => Some(c),
+            Err(e) => {
+                let _ = writeln!(err, "error: {e}");
+                return EXIT_USAGE;
+            }
+        }
+    } else {
+        None
+    };
+    let path = match &remote {
+        Some(c) => c.dir.display().to_string(),
+        None => spec.clone(),
     };
 
     // Resolve the project config first: it can supply fail_on and baseline.
@@ -427,15 +564,33 @@ fn cmd_scan(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         config_path: parsed.config.as_deref().map(std::path::PathBuf::from),
         baseline: baseline.clone(),
         ignore_rules: parsed.ignore_rules.clone(),
+        focus,
     };
 
-    let result = match scan_path(target, &opts) {
+    let mut result = match scan_path(target, &opts) {
         Ok(r) => r,
         Err(msg) => {
             let _ = writeln!(err, "error: {msg}");
             return EXIT_USAGE;
         }
     };
+    // Show the original URL, not the throw-away clone directory.
+    if let Some(r) = &remote {
+        result.target = spec.clone();
+        let prefix = r.dir.display().to_string();
+        for skill in &mut result.skills {
+            if skill.skill_path.starts_with(&prefix) {
+                let rel = skill.skill_path[prefix.len()..]
+                    .trim_start_matches(['\\', '/'])
+                    .replace('\\', "/");
+                skill.skill_path = if rel.is_empty() {
+                    spec.clone()
+                } else {
+                    format!("{spec}/{rel}")
+                };
+            }
+        }
+    }
 
     if parsed.update_baseline {
         let p = match &baseline_path {
@@ -545,12 +700,13 @@ fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
     let mut output: Option<String> = None;
     let mut compare: Option<String> = None;
     let mut open = true;
+    let mut focus: crate::models::Focus = crate::models::Focus::Security;
 
     let mut i = 0usize;
     while i < args.len() {
         let a = args[i].as_str();
         match a {
-            "--output" | "-o" | "--compare" => {
+            "--output" | "-o" | "--compare" | "--focus" | "--url" => {
                 i += 1;
                 if i >= args.len() {
                     let _ = writeln!(err, "error: {a} needs a value");
@@ -560,6 +716,17 @@ fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
                 match a {
                     "--output" | "-o" => output = Some(val),
                     "--compare" => compare = Some(val),
+                    "--url" => path = Some(val),
+                    "--focus" => match crate::models::Focus::from_string(&val) {
+                        Some(f) => focus = f,
+                        None => {
+                            let _ = writeln!(
+                                err,
+                                "error: unknown --focus value {val:?}; expected security|quality|all"
+                            );
+                            return EXIT_USAGE;
+                        }
+                    },
                     _ => unreachable!(),
                 }
             }
@@ -570,6 +737,20 @@ fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
             }
             s if s.starts_with("--output=") => output = Some(s["--output=".len()..].to_string()),
             s if s.starts_with("--compare=") => compare = Some(s["--compare=".len()..].to_string()),
+            s if s.starts_with("--url=") => path = Some(s["--url=".len()..].to_string()),
+            s if s.starts_with("--focus=") => {
+                match crate::models::Focus::from_string(&s["--focus=".len()..]) {
+                    Some(f) => focus = f,
+                    None => {
+                        let _ = writeln!(
+                            err,
+                            "error: unknown --focus value {:?}; expected security|quality|all",
+                            &s["--focus=".len()..]
+                        );
+                        return EXIT_USAGE;
+                    }
+                }
+            }
             s if s.starts_with('-') => {
                 let _ = writeln!(err, "error: unknown option {s:?}");
                 return EXIT_USAGE;
@@ -588,12 +769,12 @@ fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
     let path = match path {
         Some(p) => p,
         None => {
-            let _ = writeln!(err, "error: report requires a path argument");
+            let _ = writeln!(err, "error: report requires a path or url argument");
             return EXIT_USAGE;
         }
     };
 
-    match write_html_report(Path::new(&path), output.as_deref(), compare.as_deref()) {
+    match write_html_report(&path, output.as_deref(), compare.as_deref(), focus) {
         Ok(report_path) => {
             let _ = writeln!(out, "report written to {}", report_path.display());
             if open {
@@ -608,15 +789,47 @@ fn cmd_report(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 
     }
 }
 
-/// Scan `target`, render HTML (optionally diffing `compare`), write it next to
-/// the target (or to `output`), and return the file path.
+/// Scan `spec` (local path or remote git URL), render HTML (optionally
+/// diffing `compare`), write it next to the target (or to `output`), and
+/// return the file path. Remote scans drop the report in the current
+/// directory — the clone itself is thrown away.
 fn write_html_report(
-    target: &Path,
+    spec: &str,
     output: Option<&str>,
     compare: Option<&str>,
+    focus: crate::models::Focus,
 ) -> Result<std::path::PathBuf, String> {
-    let opts = crate::scanner::ScanOptions::default();
-    let result = scan_path(target, &opts)?;
+    let remote = if is_remote_spec(spec) {
+        Some(clone_remote(spec)?)
+    } else {
+        None
+    };
+    let target_str = match &remote {
+        Some(c) => c.dir.display().to_string(),
+        None => spec.to_string(),
+    };
+    let target = Path::new(&target_str);
+    let opts = crate::scanner::ScanOptions {
+        focus,
+        ..Default::default()
+    };
+    let mut result = scan_path(target, &opts)?;
+    if let Some(r) = &remote {
+        result.target = spec.to_string();
+        let prefix = r.dir.display().to_string();
+        for skill in &mut result.skills {
+            if skill.skill_path.starts_with(&prefix) {
+                let rel = skill.skill_path[prefix.len()..]
+                    .trim_start_matches(['\\', '/'])
+                    .replace('\\', "/");
+                skill.skill_path = if rel.is_empty() {
+                    spec.to_string()
+                } else {
+                    format!("{spec}/{rel}")
+                };
+            }
+        }
+    }
     let cmp = match compare {
         Some(p) => {
             let text = std::fs::read_to_string(p)
@@ -629,15 +842,21 @@ fn write_html_report(
     let report_path = match output {
         Some(o) => std::path::PathBuf::from(o),
         None => {
-            let base = if target.is_dir() {
-                target.to_path_buf()
+            if remote.is_some() {
+                std::env::current_dir()
+                    .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                    .join("skillguard-report.html")
             } else {
-                target
-                    .parent()
-                    .map(|p| p.to_path_buf())
-                    .unwrap_or_else(|| std::path::PathBuf::from("."))
-            };
-            base.join("skillguard-report.html")
+                let base = if target.is_dir() {
+                    target.to_path_buf()
+                } else {
+                    target
+                        .parent()
+                        .map(|p| p.to_path_buf())
+                        .unwrap_or_else(|| std::path::PathBuf::from("."))
+                };
+                base.join("skillguard-report.html")
+            }
         }
     };
     if let Some(parent) = report_path.parent() {
@@ -684,11 +903,11 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         None => {
             let _ = writeln!(
                 out,
-                "把要扫描的技能文件夹或技能文件拖进这个窗口（或输入路径），按回车开始扫描："
+                "把要扫描的技能文件夹或技能文件拖进这个窗口（或输入路径 / GitHub 地址），按回车开始扫描："
             );
             let _ = writeln!(
                 out,
-                "（skillguard 自身的程序会自动跳过；直接回车 = 扫描当前目录）"
+                "（skillguard 自身的程序会自动跳过；直接回车 = 扫描当前目录；可粘贴 github:owner/repo）"
             );
             let mut line = String::new();
             if std::io::stdin().read_line(&mut line).is_err() {
@@ -706,8 +925,9 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         }
     };
 
+    let remote_input = is_remote_spec(&target);
     let target_path = Path::new(&target);
-    if !target_path.exists() {
+    if !remote_input && !target_path.exists() {
         let _ = writeln!(err, "error: 路径不存在：{target}");
         if !no_wait {
             wait_for_enter(out);
@@ -716,7 +936,9 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     }
 
     let _ = writeln!(out, "正在扫描 {target} …");
-    match write_html_report(target_path, None, None) {
+    // Personal double-click flow defaults to security-only (quality rules
+    // are noise for individual users).
+    match write_html_report(&target, None, None, crate::models::Focus::Security) {
         Ok(report_path) => {
             let _ = writeln!(out, "报告已生成：{}", report_path.display());
             // Automation hook (used by tests; undocumented).
@@ -736,5 +958,223 @@ pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             }
             EXIT_USAGE
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// `trust` / `check` — install-time fingerprints, later change detection
+// ---------------------------------------------------------------------------
+
+/// Security fingerprints of one skill's findings (sorted, deduplicated).
+fn sec_fps(findings: &[crate::models::Finding]) -> Vec<String> {
+    use crate::models::Category;
+    let mut v: Vec<String> = findings
+        .iter()
+        .filter(|f| f.category == Category::Security)
+        .map(crate::baseline::fingerprint)
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn cmd_trust(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let mut path: Option<String> = None;
+    for a in args {
+        match a.as_str() {
+            "--help" | "-h" => {
+                let _ = write!(out, "{HELP}");
+                return EXIT_OK;
+            }
+            s if s.starts_with('-') => {
+                let _ = writeln!(err, "error: unknown option {s:?}");
+                return EXIT_USAGE;
+            }
+            _ => {
+                if path.is_some() {
+                    let _ = writeln!(err, "error: unexpected argument {a:?}");
+                    return EXIT_USAGE;
+                }
+                path = Some(a.clone());
+            }
+        }
+    }
+    let path = match path {
+        Some(p) => p,
+        None => {
+            let _ = writeln!(
+                err,
+                "error: trust requires a path (the skill you just installed)"
+            );
+            return EXIT_USAGE;
+        }
+    };
+    if is_remote_spec(&path) {
+        let _ = writeln!(
+            err,
+            "error: trust 记录的是本地技能。请先把技能下载到本地，再 skillguard trust <本地路径>"
+        );
+        return EXIT_USAGE;
+    }
+    let target = Path::new(&path);
+    if !target.exists() {
+        let _ = writeln!(err, "error: 路径不存在：{path}");
+        return EXIT_USAGE;
+    }
+
+    let opts = crate::scanner::ScanOptions {
+        focus: crate::models::Focus::Security,
+        ..Default::default()
+    };
+    let result = match scan_path(target, &opts) {
+        Ok(r) => r,
+        Err(msg) => {
+            let _ = writeln!(err, "error: {msg}");
+            return EXIT_USAGE;
+        }
+    };
+    if result.skills.is_empty() {
+        let _ = writeln!(err, "error: 该路径下没有发现技能，无法记录信任");
+        return EXIT_USAGE;
+    }
+
+    let store = crate::trust::store_path();
+    let mut entries = crate::trust::load(&store).unwrap_or_default();
+    let now = crate::trust::now();
+    let mut saved = 0usize;
+    for skill in &result.skills {
+        let entry = crate::trust::TrustEntry {
+            path: skill.skill_path.clone(),
+            name: skill.skill_name.clone(),
+            content_hash: crate::trust::content_hash(Path::new(&skill.skill_path)),
+            sec_fingerprints: sec_fps(&skill.findings),
+            trusted_at: now,
+        };
+        match entries.iter_mut().find(|e| e.path == entry.path) {
+            Some(slot) => *slot = entry,
+            None => entries.push(entry),
+        }
+        saved += 1;
+    }
+    if let Err(e) = crate::trust::save(&store, &entries) {
+        let _ = writeln!(err, "error: {e}");
+        return EXIT_USAGE;
+    }
+
+    let _ = writeln!(
+        out,
+        "已信任 {saved} 个技能（指纹记录于 {}）：",
+        store.display()
+    );
+    for skill in &result.skills {
+        let n = sec_fps(&skill.findings).len();
+        let _ = writeln!(
+            out,
+            "  \u{2705} {}  （记录了 {n} 条安全基线指纹） — {}",
+            skill.skill_name, skill.skill_path
+        );
+    }
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "今后随手运行 skillguard check，即可体检这些技能是否被改动。"
+    );
+    EXIT_OK
+}
+
+fn cmd_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let mut path: Option<String> = None;
+    for a in args {
+        match a.as_str() {
+            "--help" | "-h" => {
+                let _ = write!(out, "{HELP}");
+                return EXIT_OK;
+            }
+            s if s.starts_with('-') => {
+                let _ = writeln!(err, "error: unknown option {s:?}");
+                return EXIT_USAGE;
+            }
+            _ => {
+                if path.is_some() {
+                    let _ = writeln!(err, "error: unexpected argument {a:?}");
+                    return EXIT_USAGE;
+                }
+                path = Some(a.clone());
+            }
+        }
+    }
+
+    let store = crate::trust::store_path();
+    let mut entries = crate::trust::load(&store).unwrap_or_default();
+    if entries.is_empty() {
+        let _ = writeln!(
+            out,
+            "信任库还是空的。先用 skillguard trust <路径> 记录一个技能。"
+        );
+        return EXIT_OK;
+    }
+    if let Some(p) = &path {
+        let canonical = std::fs::canonicalize(p)
+            .map(|c| c.display().to_string())
+            .unwrap_or_else(|_| p.clone());
+        entries.retain(|e| e.path == *p || e.path == canonical);
+        if entries.is_empty() {
+            let _ = writeln!(err, "error: {p} 不在信任库里。先运行 skillguard trust {p}");
+            return EXIT_USAGE;
+        }
+    }
+
+    let opts = crate::scanner::ScanOptions {
+        focus: crate::models::Focus::Security,
+        ..Default::default()
+    };
+    let mut any_red = false;
+    let _ = writeln!(out, "体检 {} 个已信任技能：", entries.len());
+    for entry in &entries {
+        match crate::trust::check(entry, &opts) {
+            crate::trust::CheckStatus::Unchanged => {
+                let _ = writeln!(out, "  \u{2705} {}  未变动", entry.name);
+            }
+            crate::trust::CheckStatus::ChangedNoNewRisks => {
+                let _ = writeln!(
+                    out,
+                    "  \u{1f7e1} {}  内容有变动，但没有出现新的安全风险",
+                    entry.name
+                );
+            }
+            crate::trust::CheckStatus::ChangedWithNewRisks { new } => {
+                any_red = true;
+                let _ = writeln!(
+                    out,
+                    "  \u{1f534} {}  被改动过，出现了 {} 条以前没有的安全告警：",
+                    entry.name,
+                    new.len()
+                );
+                for f in &new {
+                    let _ = writeln!(
+                        out,
+                        "       · {} （{}，{}）",
+                        crate::plain::explain(&f.rule_id, f.category),
+                        f.rule_id,
+                        f.file
+                    );
+                }
+            }
+            crate::trust::CheckStatus::Missing => {
+                let _ = writeln!(
+                    out,
+                    "  \u{26a0}\u{fe0f} {}  路径不存在了（记录于 {}）",
+                    entry.name,
+                    crate::trust::date_str(entry.trusted_at)
+                );
+            }
+        }
+    }
+    if any_red {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "建议：出现新告警的技能先别用，确认改动来源后再决定。");
+        EXIT_FINDINGS
+    } else {
+        EXIT_OK
     }
 }
