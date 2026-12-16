@@ -78,7 +78,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   supply-chain tripwire for personal installs. Store lives in
   `~/.skillguard/trust.json` (override with `SKILLGUARD_TRUST_STORE`).
 
-## [2.1.2] - 2026-12-13
+## [2.1.0] - 2026-12-13
 
 ### Fixed
 
@@ -131,7 +131,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   earlier `--format json` report). Offline-friendly: inline CSS, fonts with
   local fallbacks, no JavaScript.
 
-## [2.1.1] - 2026-12-10
+## [2.0.3] - 2026-12-10
 
 ### Fixed
 
@@ -148,7 +148,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   breaks NTFS junction / hard-link cycles — removing a potential infinite
   recursion on cyclic trees.
 
-## [2.1.0] - 2026-12-10
+## [2.0.2] - 2026-12-10
 
 ### Added
 
@@ -228,9 +228,9 @@ Beta aimed at individual users — this tag is published as a GitHub
 
 [2.2.0-beta.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.2
 [2.2.0-beta.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.1
-[2.1.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.2
-[2.1.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.1
 [2.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0
+[2.0.3]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3
+[2.0.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2
 [2.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0
 [1.0.1]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0
