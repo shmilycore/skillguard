@@ -9,14 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Redesigned double-click terminal UI** (all platforms — Windows conhost /
-  Terminal, macOS Terminal/iTerm, Linux terminals render the same code path):
-  branded banner with the shield wordmark, a rounded prompt card (drop in a
-  folder or file, paste `github:owner/repo`, Enter = current directory),
-  a spinner beside the scan, and a traffic-light verdict card with the score
-  and grade. ANSI colours get virtual-terminal processing enabled on Windows.
-  Automation hooks (`SKILLGUARD_SCAN_DIR` / `SKILLGUARD_NO_OPEN` /
-  `SKILLGUARD_NO_WAIT`) keep a plain-text path for tests.
+- **Double-click now opens a native GUI window** (Windows / macOS / Linux —
+  one egui code path, no terminal involved). Brand-styled dark window with
+  the shield wordmark: drag in a folder/file or paste `github:owner/repo`,
+  a security-only toggle (on by default), scan on a background thread, then
+  a traffic-light verdict card with score/grade, plain-language findings,
+  one-click "open HTML report" and "trust this skill". Release builds are
+  windowed-subsystem on Windows (no console flash); CLI commands keep their
+  terminal behaviour via `AttachConsole`. Chinese text renders from system
+  fonts; the window carries the app icon.
 
 ## [2.2.0-beta.1] - 2026-12-15 (pre-release)
 

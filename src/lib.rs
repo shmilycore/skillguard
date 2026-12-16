@@ -7,6 +7,7 @@ pub mod baseline;
 pub mod cli;
 pub mod config;
 pub mod frontmatter;
+pub mod gui;
 pub mod json;
 pub mod models;
 pub mod plain;
@@ -14,7 +15,6 @@ pub mod report;
 pub mod rules;
 pub mod scanner;
 pub mod trust;
-pub mod tui;
 
 /// Package version (kept in sync with Cargo.toml).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

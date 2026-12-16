@@ -87,10 +87,10 @@ single self-contained executable per platform.
    ./skillguard scan path/to/skill
    ```
 
-Or just **double-click `skillguard.exe`** (Windows / macOS / Linux): a branded
-terminal UI walks you through it — drop in a folder or file (or paste a
-`github:owner/repo` address), watch the spinner, and get the traffic-light
-verdict card plus a friendly HTML report in your browser.
+Or just **double-click `skillguard.exe`** (Windows / macOS / Linux): a native
+app window opens — drop in a folder or file (or paste a `github:owner/repo`
+address), hit scan, and get the traffic-light verdict card with a friendly
+HTML report. No terminal involved.
 
 <details>
 <summary>Windows SmartScreen warning?</summary>

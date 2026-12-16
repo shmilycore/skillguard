@@ -7,7 +7,6 @@ use crate::models::Severity;
 use crate::report::render;
 use crate::rules::all_rules;
 use crate::scanner::scan_path;
-use crate::tui::{BOLD, C_CYAN, C_GREEN, C_RED, DIM, RESET};
 use crate::VERSION;
 
 pub const EXIT_OK: i32 = 0;
@@ -37,8 +36,8 @@ Remote targets (needs git; the repo is cloned shallow, scanned, then removed):
   skillguard scan --url https://github.com/owner/repo
   skillguard report github:owner/repo
 
-Double-clicking skillguard.exe opens an interactive scan (no arguments, no
-terminal needed): drop a folder in, get an HTML report in your browser.
+Double-clicking skillguard.exe opens a native app window (no arguments, no
+terminal): drop a folder or file in, scan, and get the verdict + HTML report.
 
 Every report opens with a traffic-light verdict:
   green  nothing suspicious found, safe to install
@@ -128,7 +127,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
 // ---------------------------------------------------------------------------
 
 /// True when the argument names a remote git repository rather than a path.
-fn is_remote_spec(s: &str) -> bool {
+pub fn is_remote_spec(s: &str) -> bool {
     s.starts_with("github:")
         || s.starts_with("https://")
         || s.starts_with("http://")
@@ -138,7 +137,7 @@ fn is_remote_spec(s: &str) -> bool {
 }
 
 /// `github:owner/repo` -> `https://github.com/owner/repo.git`; else as-is.
-fn remote_url(spec: &str) -> String {
+pub fn remote_url(spec: &str) -> String {
     if let Some(rest) = spec.strip_prefix("github:") {
         let rest = rest.trim().trim_end_matches(".git").trim_end_matches('/');
         format!("https://github.com/{rest}.git")
@@ -148,8 +147,8 @@ fn remote_url(spec: &str) -> String {
 }
 
 /// Shallow clone that deletes itself when dropped ("scan and walk away").
-struct RemoteClone {
-    dir: std::path::PathBuf,
+pub struct RemoteClone {
+    pub dir: std::path::PathBuf,
 }
 
 impl Drop for RemoteClone {
@@ -158,7 +157,7 @@ impl Drop for RemoteClone {
     }
 }
 
-fn clone_remote(spec: &str) -> Result<RemoteClone, String> {
+pub fn clone_remote(spec: &str) -> Result<RemoteClone, String> {
     let url = remote_url(spec);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -872,7 +871,7 @@ fn write_html_report(
 }
 
 /// Open a file with the platform's default handler (best-effort).
-fn open_in_browser(path: &Path) {
+pub fn open_in_browser(path: &Path) {
     let s = path.display().to_string();
     #[cfg(target_os = "windows")]
     let _ = std::process::Command::new("explorer").arg(&s).spawn();
@@ -880,205 +879,6 @@ fn open_in_browser(path: &Path) {
     let _ = std::process::Command::new("open").arg(&s).spawn();
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(&s).spawn();
-}
-
-fn wait_for_enter(out: &mut dyn Write) {
-    let _ = writeln!(out);
-    let _ = writeln!(out, "按回车退出…");
-    let mut line = String::new();
-    let _ = std::io::stdin().read_line(&mut line);
-}
-
-/// Double-click entry: the branded TUI — prompt for a target, scan it with a
-/// spinner, show the traffic-light verdict card, open the HTML report.
-///
-/// Automation hooks (used by tests, undocumented):
-/// `SKILLGUARD_SCAN_DIR` pre-answers the prompt, `SKILLGUARD_NO_OPEN` skips
-/// the browser, `SKILLGUARD_NO_WAIT` skips the final pause. With a preset
-/// the UI degrades to plain lines so output stays parseable.
-pub fn run_interactive(out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let preset = std::env::var("SKILLGUARD_SCAN_DIR").ok();
-    let no_wait = std::env::var("SKILLGUARD_NO_WAIT").is_ok();
-    let quiet_ui = preset.is_some();
-
-    if !quiet_ui {
-        crate::tui::init(out);
-        let _ = write!(out, "{}", crate::tui::banner(VERSION));
-        let _ = writeln!(out);
-        let _ = write!(out, "{}", crate::tui::prompt_card());
-        let _ = writeln!(out);
-        let _ = write!(
-            out,
-            "{}",
-            crate::tui::line(&format!("  {BOLD}{C_CYAN}>{RESET} "))
-        );
-    } else {
-        let _ = writeln!(out, "skillguard {VERSION} — Agent Skill 安全审计");
-    }
-
-    let target = match preset {
-        Some(d) => d,
-        None => {
-            let mut line = String::new();
-            if std::io::stdin().read_line(&mut line).is_err() {
-                let _ = writeln!(err, "error: 无法读取输入");
-                return EXIT_USAGE;
-            }
-            let trimmed = line.trim().trim_matches('"').trim().to_string();
-            if trimmed.is_empty() {
-                std::env::current_dir()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|_| ".".to_string())
-            } else {
-                trimmed
-            }
-        }
-    };
-
-    let remote_input = is_remote_spec(&target);
-    let target_path = Path::new(&target);
-    if !remote_input && !target_path.exists() {
-        let _ = write!(
-            out,
-            "{}",
-            crate::tui::line(&format!("  {C_RED}✗ 路径不存在：{target}{RESET}"))
-        );
-        if !no_wait {
-            wait_for_enter(out);
-        }
-        return EXIT_USAGE;
-    }
-
-    // Spinner thread beside the synchronous scan (real UI only).
-    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let spinner = if quiet_ui {
-        let _ = writeln!(out, "正在扫描 {target} …");
-        None
-    } else {
-        let stop2 = stop.clone();
-        let tgt = target.clone();
-        Some(std::thread::spawn(move || {
-            use std::io::Write as _;
-            use std::sync::atomic::Ordering;
-            let mut i = 0usize;
-            while !stop2.load(Ordering::SeqCst) {
-                let frame = crate::tui::scanning(i, &tgt);
-                let mut so = std::io::stdout();
-                let _ = write!(so, "\r{}\x1b[0K", frame.trim_end_matches('\n'));
-                let _ = so.flush();
-                i += 1;
-                std::thread::sleep(std::time::Duration::from_millis(90));
-            }
-            let mut so = std::io::stdout();
-            let _ = write!(so, "\r\x1b[0K");
-            let _ = so.flush();
-        }))
-    };
-
-    let scanned = write_html_report(&target, None, None, crate::models::Focus::Security);
-
-    stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    if let Some(h) = spinner {
-        let _ = h.join();
-    }
-
-    match scanned {
-        Ok(report_path) => {
-            if !quiet_ui {
-                let html = std::fs::read_to_string(&report_path).unwrap_or_default();
-                let (headline, red, green) = verdict_of(&html);
-                let (score, grade) = score_of(&html);
-                let _ = writeln!(out);
-                let _ = write!(
-                    out,
-                    "{}",
-                    crate::tui::result_card(&headline, score, &grade, red, green)
-                );
-                let _ = writeln!(out);
-                let _ = write!(
-                    out,
-                    "{}",
-                    crate::tui::line(&format!(
-                        "  {C_GREEN}✓{RESET} HTML 报告已生成，正在默认浏览器中打开"
-                    ))
-                );
-                let _ = write!(
-                    out,
-                    "{}",
-                    crate::tui::line(&format!("  {DIM}{}{RESET}", report_path.display()))
-                );
-                if std::env::var("SKILLGUARD_NO_OPEN").is_err() {
-                    open_in_browser(&report_path);
-                }
-                let _ = writeln!(out);
-                let _ = write!(out, "{}", crate::tui::footer_wait());
-            } else {
-                let _ = writeln!(out, "报告已生成：{}", report_path.display());
-                if std::env::var("SKILLGUARD_NO_OPEN").is_err() {
-                    let _ = writeln!(out, "正在默认浏览器中打开…");
-                    open_in_browser(&report_path);
-                }
-            }
-            if !no_wait {
-                wait_for_enter(out);
-            }
-            EXIT_OK
-        }
-        Err(e) => {
-            if !quiet_ui {
-                let _ = write!(
-                    out,
-                    "{}",
-                    crate::tui::line(&format!("  {C_RED}✗ 扫描失败：{e}{RESET}"))
-                );
-            } else {
-                let _ = writeln!(err, "error: {e}");
-            }
-            if !no_wait {
-                wait_for_enter(out);
-            }
-            EXIT_USAGE
-        }
-    }
-}
-
-/// Extract the verdict headline from the generated HTML banner.
-fn verdict_of(html: &str) -> (String, bool, bool) {
-    let red = html.contains("verdict-bad");
-    let green = html.contains("verdict-good");
-    let headline = html
-        .split("class=\"verdict ")
-        .nth(1)
-        .and_then(|s| s.split('>').nth(1))
-        .and_then(|s| s.split("</div>").next())
-        .map(|s| {
-            s.replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&amp;", "&")
-                .replace("&#39;", "'")
-                .replace("&quot;", "\"")
-        })
-        .unwrap_or_else(|| "扫描完成".to_string());
-    (headline, red, green)
-}
-
-/// Extract worst score + grade from the HTML score ring.
-fn score_of(html: &str) -> (i32, String) {
-    let score = html
-        .split("class=\"score-num\"")
-        .nth(1)
-        .and_then(|s| s.split('>').nth(1))
-        .and_then(|s| s.split('<').next())
-        .and_then(|s| s.trim().parse::<i32>().ok())
-        .unwrap_or(0);
-    let grade = html
-        .split("class=\"grade-letter\"")
-        .nth(1)
-        .and_then(|s| s.split('>').nth(1))
-        .and_then(|s| s.split('<').next())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_else(|| "-".to_string());
-    (score, grade)
 }
 
 // ---------------------------------------------------------------------------
