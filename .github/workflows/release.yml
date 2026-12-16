@@ -39,7 +39,7 @@ jobs:
             assets: aarch64-linux
           # Both macOS arches share one job: macOS runners have a low
           # concurrency quota and sibling jobs got cancelled while queued.
-          - os: macos-14
+          - os: macos-15
             targets: x86_64-apple-darwin aarch64-apple-darwin
             assets: x86_64-macos aarch64-macos
 
