@@ -21,33 +21,27 @@ permissions:
 
 jobs:
   build:
-    name: ${{ matrix.asset }} (versioned)
+    name: ${{ matrix.os }} (${{ matrix.assets }})
     runs-on: ${{ matrix.os }}
-    # Same-OS jobs queue instead of racing (macOS runners have a low
-    # concurrency quota; racing jobs show up as 'Cancelled' in the UI).
-    concurrency:
-      group: release-build-${{ github.run_id }}-${{ matrix.os }}
-      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            asset: x86_64-windows.exe
+            targets: x86_64-pc-windows-msvc
+            assets: x86_64-windows.exe
             crt_static: "1"
           - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            asset: x86_64-linux
+            targets: x86_64-unknown-linux-musl
+            assets: x86_64-linux
           - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            asset: aarch64-linux
+            targets: aarch64-unknown-linux-musl
+            assets: aarch64-linux
+          # Both macOS arches share one job: macOS runners have a low
+          # concurrency quota and sibling jobs got cancelled while queued.
           - os: macos-latest
-            target: x86_64-apple-darwin
-            asset: x86_64-macos
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            asset: aarch64-macos
+            targets: x86_64-apple-darwin aarch64-apple-darwin
+            assets: x86_64-macos aarch64-macos
 
     steps:
       - name: Checkout
@@ -56,29 +50,37 @@ jobs:
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
 
       - name: Install musl tools
-        if: contains(matrix.target, 'linux-musl')
+        if: contains(matrix.targets, 'linux-musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
       - name: Build (CRT-static on Windows, musl static on Linux)
         shell: bash
         env:
           RUSTFLAGS: ${{ matrix.crt_static == '1' && '-C target-feature=+crt-static' || '' }}
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: |
+          for t in ${{ matrix.targets }}; do
+            cargo build --release --locked --target "$t"
+          done
 
-      - name: Stage asset + checksum
+      - name: Stage assets + checksums
         shell: bash
         run: |
           TAG="${{ github.event.release.tag_name || inputs.tag }}"
           VERSION="${TAG#v}"
-          ASSET="skillguard-${VERSION}-${{ matrix.asset }}"
-          bin="target/${{ matrix.target }}/release/skillguard"
-          [ -f "$bin.exe" ] && bin="$bin.exe"
-          cp "$bin" "$ASSET"
-          sha256sum "$ASSET" > "$ASSET.sha256" 2>/dev/null \
-            || shasum -a 256 "$ASSET" > "$ASSET.sha256"
+          targets=(${{ matrix.targets }})
+          assets=(${{ matrix.assets }})
+          for idx in "${!targets[@]}"; do
+            t="${targets[$idx]}"; a="${assets[$idx]}"
+            ASSET="skillguard-${VERSION}-${a}"
+            bin="target/${t}/release/skillguard"
+            [ -f "$bin.exe" ] && bin="$bin.exe"
+            cp "$bin" "$ASSET"
+            sha256sum "$ASSET" > "$ASSET.sha256" 2>/dev/null \
+              || shasum -a 256 "$ASSET" > "$ASSET.sha256"
+          done
 
       - name: Upload to release
         env:
@@ -87,9 +89,11 @@ jobs:
         run: |
           TAG="${{ github.event.release.tag_name || inputs.tag }}"
           VERSION="${TAG#v}"
-          ASSET="skillguard-${VERSION}-${{ matrix.asset }}"
-          gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber \
-            --repo "$GITHUB_REPOSITORY"
+          for a in ${{ matrix.assets }}; do
+            ASSET="skillguard-${VERSION}-${a}"
+            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber \
+              --repo "$GITHUB_REPOSITORY"
+          done
 
   # Smoke-test the exact Linux binary end users will download.
   verify-linux:
