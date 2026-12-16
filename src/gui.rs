@@ -66,7 +66,7 @@ fn palette(dark: bool) -> Palette {
             muted: Color32::from_rgb(120, 113, 108),
             accent: Color32::from_rgb(217, 119, 6), // deep amber, readable on white
             accent_hi: Color32::from_rgb(245, 166, 35),
-            accent_deep: Color32::from_rgb(180, 83, 9),
+            accent_deep: Color32::from_rgb(146, 64, 6),
             on_accent: Color32::from_rgb(255, 251, 235),
             green: Color32::from_rgb(4, 120, 87),
             red: Color32::from_rgb(185, 28, 28),
@@ -226,6 +226,8 @@ fn apply_visuals(ctx: &egui::Context, dark: bool) {
     v.selection.bg_fill = p.accent;
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.hairline);
     v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.hairline);
+    v.widgets.inactive.bg_fill = p.surface_in;
+    v.widgets.hovered.bg_fill = p.surface_in;
     v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.accent);
     v.widgets.active.bg_stroke = Stroke::new(1.0_f32, p.accent_deep);
     ctx.set_visuals(v);
@@ -317,9 +319,9 @@ fn gold_button(ui: &mut egui::Ui, p: &Palette, text: &str, enabled: bool) -> boo
     response.clicked() && enabled
 }
 
-/// Quiet outline button.
-fn ghost_button(ui: &mut egui::Ui, p: &Palette, text: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(104.0, 38.0), Sense::click());
+/// Quiet outline button with an explicit width.
+fn ghost_button(ui: &mut egui::Ui, p: &Palette, text: &str, width: f32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 38.0), Sense::click());
     let painter = ui.painter();
     painter.rect_filled(rect, 10.0, p.surface);
     painter.rect_stroke(
@@ -345,7 +347,28 @@ fn ghost_button(ui: &mut egui::Ui, p: &Palette, text: &str) -> bool {
     response.clicked()
 }
 
-/// Small gold shield badge (gradient rounded square).
+/// Paint a shield silhouette (the U+26E8 glyph is missing from the font
+/// subsets, so we draw it).
+fn paint_shield(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    half_w: f32,
+    half_h: f32,
+    color: Color32,
+) {
+    let pts = vec![
+        pos2(center.x - half_w, center.y - half_h),
+        pos2(center.x + half_w, center.y - half_h),
+        pos2(center.x + half_w, center.y + half_h * 0.35),
+        pos2(center.x + half_w * 0.55, center.y + half_h * 0.82),
+        pos2(center.x, center.y + half_h),
+        pos2(center.x - half_w * 0.55, center.y + half_h * 0.82),
+        pos2(center.x - half_w, center.y + half_h * 0.35),
+    ];
+    painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+}
+
+/// Small gold shield badge (gradient rounded square + drawn shield).
 fn shield_badge(ui: &mut egui::Ui, p: &Palette, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(size, size), Sense::hover());
     let painter = ui.painter();
@@ -355,11 +378,11 @@ fn shield_badge(ui: &mut egui::Ui, p: &Palette, size: f32) {
         size * 0.28,
         Stroke::new(1.0_f32, Color32::from_rgba_premultiplied(255, 255, 255, 51)),
     );
-    painter.text(
+    paint_shield(
+        painter,
         rect.center(),
-        Align2::CENTER_CENTER,
-        "⛨",
-        FontId::proportional(size * 0.5),
+        size * 0.22,
+        size * 0.27,
         p.on_accent,
     );
 }
@@ -507,15 +530,30 @@ impl eframe::App for App {
                             .color(p.muted),
                     );
                 });
-                // theme toggle, pushed to the right edge
-                let w = ui.available_width();
-                ui.add_space((w - 104.0).max(6.0));
-                let label = if self.dark {
-                    "浅色模式"
-                } else {
-                    "深色模式"
-                };
-                if ghost_button(ui, &p, label) {
+                // theme toggle, right-aligned via layout
+                // Theme toggle painted at an absolute position — layout
+                // space after the wordmark row is unreliable here.
+                let panel_rect = ui.max_rect();
+                let btn = Rect::from_min_max(
+                    pos2(panel_rect.right() - 86.0, panel_rect.top() + 22.0),
+                    pos2(panel_rect.right() - 22.0, panel_rect.top() + 56.0),
+                );
+                let resp = ui.interact(btn, ui.next_auto_id(), Sense::click());
+                let painter = ui.painter();
+                painter.rect_filled(btn, 8.0, p.surface);
+                painter.rect_stroke(
+                    btn,
+                    8.0,
+                    Stroke::new(1.0_f32, if resp.hovered() { p.accent } else { p.hairline }),
+                );
+                painter.text(
+                    btn.center(),
+                    Align2::CENTER_CENTER,
+                    if self.dark { "浅色" } else { "深色" },
+                    FontId::proportional(12.0),
+                    if resp.hovered() { p.accent } else { p.muted },
+                );
+                if resp.clicked() {
                     self.dark = !self.dark;
                     apply_visuals(ctx, self.dark);
                 }
@@ -548,26 +586,26 @@ impl eframe::App for App {
 
             ui.label(RichText::new("扫描目标").size(11.0).color(p.muted));
             ui.add_space(9.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.target)
+                    .hint_text("拖入技能文件夹，或粘贴 GitHub 地址")
+                    .desired_width(f32::INFINITY)
+                    .font(FontId::proportional(13.5)),
+            );
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.target)
-                        .hint_text("拖入技能文件夹，或粘贴 GitHub 地址")
-                        .desired_width(ui.available_width().max(120.0) - 116.0)
-                        .font(FontId::proportional(13.5)),
-                );
-                ui.add_space(8.0);
-                if ghost_button(ui, &p, "浏览…") {
+                if ghost_button(ui, &p, "浏览…", 88.0) {
                     if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                         self.target = dir.display().to_string();
                     }
                 }
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new("支持拖放 · 远程仓库粘贴 github:owner/repo 即可")
+                        .size(10.5)
+                        .color(p.muted),
+                );
             });
-            ui.add_space(7.0);
-            ui.label(
-                RichText::new("支持拖放 · 远程仓库粘贴 github:owner/repo 即可")
-                    .size(10.5)
-                    .color(p.muted),
-            );
 
             ui.add_space(20.0);
 
@@ -640,13 +678,7 @@ impl eframe::App for App {
                             23.0,
                             Color32::from_rgba_premultiplied(217, 119, 6, 26),
                         );
-                        painter.text(
-                            rect.center(),
-                            Align2::CENTER_CENTER,
-                            "⛨",
-                            FontId::proportional(22.0),
-                            p.accent,
-                        );
+                        paint_shield(painter, rect.center(), 9.0, 11.0, p.accent);
                         ui.add_space(16.0);
                         ui.vertical(|ui| {
                             ui.label(
@@ -769,11 +801,11 @@ fn render_outcome(ui: &mut egui::Ui, p: &Palette, outcome: &mut Outcome) {
 
     // actions
     ui.horizontal(|ui| {
-        if ghost_button(ui, p, "打开报告") {
+        if ghost_button(ui, p, "打开报告", 104.0) {
             crate::cli::open_in_browser(&outcome.report_path);
         }
         ui.add_space(6.0);
-        if ghost_button(ui, p, "信任此技能") {
+        if ghost_button(ui, p, "信任此技能", 104.0) {
             outcome.trusted_note = Some(trust(outcome));
         }
         if let Some(note) = &outcome.trusted_note {
