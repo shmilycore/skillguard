@@ -1,25 +1,31 @@
 //! Native GUI window — the double-click experience.
 //!
-//! A real window (title bar, icon from the exe, buttons), no terminal.
-//! Same code path on Windows / macOS / Linux via egui+eframe; the heavy
-//! lifting (scan, report, trust) reuses the library layer unchanged.
+//! Visual language: deep navy surfaces, amber-gold accent, generous
+//! whitespace and rounded cards (Linear/Raycast-grade polish). One egui
+//! code path renders on Windows / macOS / Linux; scanning, reports and the
+//! trust store reuse the library layer unchanged.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use eframe::egui::{self, Color32, RichText, Stroke};
+use eframe::egui::{
+    self, pos2, Align2, Color32, FontId, Rect, RichText, Sense, Shape, Stroke, Vec2,
+};
 
 use crate::models::{Focus, ScanResult, Severity, SkillKind};
 use crate::plain::{Verdict, VerdictLevel};
 
-// Brand palette — mirrors the app icon and the HTML report.
-const ACCENT: Color32 = Color32::from_rgb(245, 166, 35); // amber gold
-const BG: Color32 = Color32::from_rgb(22, 33, 62); // deep navy
-const CARD: Color32 = Color32::from_rgb(30, 43, 77);
-const MUTED: Color32 = Color32::from_rgb(150, 163, 190);
-const OK: Color32 = Color32::from_rgb(80, 200, 120);
-const WARN: Color32 = Color32::from_rgb(240, 200, 80);
-const BAD: Color32 = Color32::from_rgb(235, 100, 90);
+// ---- palette (design spec: navy bg + amber gold accent) ----
+const BG: Color32 = Color32::from_rgb(13, 20, 33); // #0D1421
+const SURFACE: Color32 = Color32::from_rgb(23, 34, 47); // #17222F
+const SURFACE_IN: Color32 = Color32::from_rgb(16, 26, 40); // #101A28
+const HAIRLINE: Color32 = Color32::from_rgba_premultiplied(18, 18, 18, 18); // ~7% white
+const TEXT: Color32 = Color32::from_rgb(226, 232, 240); // #E2E8F0
+const MUTED: Color32 = Color32::from_rgb(120, 135, 158); // #78879E
+const AMBER: Color32 = Color32::from_rgb(245, 166, 35); // #F5A623
+const AMBER_HI: Color32 = Color32::from_rgb(255, 211, 122); // #FFD37A
+const GREEN: Color32 = Color32::from_rgb(52, 211, 153); // #34D399
+const RED: Color32 = Color32::from_rgb(248, 113, 113); // #F87171
 
 #[derive(Default)]
 enum Phase {
@@ -49,8 +55,8 @@ struct App {
 pub fn run() -> Result<(), eframe::Error> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([560.0, 720.0])
-            .with_min_inner_size([460.0, 560.0])
+            .with_inner_size([620.0, 780.0])
+            .with_min_inner_size([520.0, 620.0])
             .with_title("skillguard · Agent Skill 安全审计")
             .with_icon(egui::IconData {
                 rgba: include_bytes!("../assets/skillguard-64.rgba").to_vec(),
@@ -88,17 +94,14 @@ pub fn run() -> Result<(), eframe::Error> {
 /// Load a system CJK font so Chinese text renders everywhere.
 fn install_fonts(ctx: &egui::Context) {
     const CANDIDATES: &[&str] = &[
-        // Windows (single-file fonts first — collections may not parse)
         "C:/Windows/Fonts/simhei.ttf",
         "C:/Windows/Fonts/msyh.ttc",
         "C:/Windows/Fonts/simsun.ttc",
         "C:/Windows/Fonts/msyhl.ttc",
-        // macOS
         "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
         "/System/Library/Fonts/PingFang.ttc",
         "/System/Library/Fonts/Hiragino Sans GB.ttc",
         "/System/Library/Fonts/STHeiti Light.ttc",
-        // Linux
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -131,12 +134,114 @@ fn style(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = BG;
     visuals.window_fill = BG;
-    visuals.extreme_bg_color = CARD;
-    visuals.selection.bg_fill = ACCENT;
-    visuals.hyperlink_color = ACCENT;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT);
+    visuals.extreme_bg_color = SURFACE;
+    visuals.faint_bg_color = SURFACE_IN;
+    visuals.selection.bg_fill = AMBER;
+    visuals.hyperlink_color = AMBER_HI;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, AMBER);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, AMBER_HI);
     ctx.set_visuals(visuals);
+}
+
+// ---------------------------------------------------------------------------
+// Painter helpers
+// ---------------------------------------------------------------------------
+
+/// Vertical two-stop gradient (triangle mesh — egui fills are flat).
+fn gradient_rect(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(Shape::mesh(mesh));
+}
+
+/// A card: filled surface, hairline border, rounded corners.
+fn card(ui: &mut egui::Ui, fill: Color32, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::none()
+        .fill(fill)
+        .rounding(12.0)
+        .stroke(Stroke::new(1.0_f32, HAIRLINE))
+        .inner_margin(egui::Margin::same(16.0))
+        .show(ui, add);
+}
+
+/// Primary gold button, full remaining width (capped), dark label.
+fn gold_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
+    let w = ui.available_width().min(360.0);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, 48.0), Sense::click());
+    let painter = ui.painter().with_clip_rect(rect);
+    if enabled {
+        let base = if response.hovered() { AMBER_HI } else { AMBER };
+        painter.rect_filled(rect, 10.0, base);
+        let sheen = Rect::from_min_max(pos2(rect.left(), rect.center().y), rect.max);
+        gradient_rect(
+            &painter,
+            sheen,
+            Color32::from_rgba_unmultiplied(255, 255, 255, 22),
+            Color32::from_rgba_unmultiplied(0, 0, 0, 34),
+        );
+    } else {
+        painter.rect_filled(rect, 10.0, SURFACE);
+    }
+    let label = if enabled {
+        Color32::from_rgb(28, 20, 6)
+    } else {
+        Color32::from_rgb(160, 172, 192)
+    };
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        text,
+        FontId::proportional(15.5),
+        label,
+    );
+    response.clicked() && enabled
+}
+
+/// Secondary outline button.
+fn ghost_button(ui: &mut egui::Ui, text: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(96.0, 38.0), Sense::click());
+    let painter = ui.painter();
+    let stroke = if response.hovered() {
+        Stroke::new(1.0_f32, AMBER)
+    } else {
+        Stroke::new(1.0_f32, HAIRLINE)
+    };
+    painter.rect_filled(rect, 8.0, SURFACE_IN);
+    painter.rect_stroke(rect, 8.0, stroke);
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        text,
+        FontId::proportional(13.0),
+        if response.hovered() { AMBER_HI } else { MUTED },
+    );
+    response.clicked()
+}
+
+/// Gold shield badge (gradient rounded square + glyph).
+fn shield_badge(ui: &mut egui::Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(size, size), Sense::hover());
+    let painter = ui.painter();
+    gradient_rect(painter, rect, AMBER_HI, Color32::from_rgb(196, 124, 18));
+    painter.rect_stroke(
+        rect,
+        size * 0.22,
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 60)),
+    );
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        "⛨",
+        FontId::proportional(size * 0.52),
+        Color32::from_rgb(30, 22, 8),
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +326,6 @@ impl eframe::App for App {
             self.start_scan_now = false;
             self.start_scan(ctx.clone());
         }
-        // Collect scan results from the worker.
         if let Some(rx) = &self.rx {
             match rx.try_recv() {
                 Ok(Ok(outcome)) => {
@@ -242,7 +346,6 @@ impl eframe::App for App {
             }
         }
 
-        // Drag & drop.
         let dropped: Vec<String> = ctx.input(|i| {
             i.raw
                 .dropped_files
@@ -254,29 +357,33 @@ impl eframe::App for App {
             self.target = first;
         }
 
+        // ---- header ----
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
-            ui.add_space(10.0);
+            ui.add_space(18.0);
             ui.horizontal(|ui| {
+                ui.add_space(20.0);
+                shield_badge(ui, 42.0);
                 ui.add_space(12.0);
-                // Shield badge.
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::hover());
-                ui.painter().rect_filled(rect.shrink(1.0), 9.0, ACCENT);
-                ui.painter().text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    "⛨",
-                    egui::FontId::proportional(19.0),
-                    BG,
-                );
-                ui.add_space(8.0);
                 ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("SKILLGUARD")
-                            .size(19.0)
-                            .color(ACCENT)
-                            .strong(),
-                    );
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("SKILLGUARD").size(21.0).color(TEXT).strong());
+                        ui.add_space(8.0);
+                        let pill = format!("v{}", crate::VERSION);
+                        let (rect, _) =
+                            ui.allocate_exact_size(Vec2::new(88.0, 18.0), Sense::hover());
+                        ui.painter().rect_filled(
+                            rect,
+                            9.0,
+                            Color32::from_rgba_unmultiplied(245, 166, 35, 28),
+                        );
+                        ui.painter().text(
+                            rect.center(),
+                            Align2::CENTER_CENTER,
+                            pill,
+                            FontId::proportional(10.5),
+                            AMBER_HI,
+                        );
+                    });
                     ui.label(
                         RichText::new("Agent Skill 安全审计 · 密钥 / 危险命令 / 提示注入")
                             .size(11.5)
@@ -284,114 +391,159 @@ impl eframe::App for App {
                     );
                 });
             });
-            ui.add_space(8.0);
-            ui.separator();
+            ui.add_space(16.0);
         });
 
+        // ---- footer ----
         egui::TopBottomPanel::bottom("footer").show(ctx, |ui| {
-            ui.add_space(6.0);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.add_space(12.0);
+                ui.add_space(20.0);
                 ui.label(
-                    RichText::new(format!(
-                        "skillguard {} · 报告自包含可离线打开",
-                        crate::VERSION
-                    ))
-                    .size(11.0)
-                    .color(MUTED),
+                    RichText::new("报告自包含，可离线打开与转发")
+                        .size(10.5)
+                        .color(MUTED),
                 );
             });
-            ui.add_space(6.0);
+            ui.add_space(8.0);
         });
 
+        // ---- body ----
         egui::CentralPanel::default().show(ctx, |ui| {
+            ui.add_space(4.0);
+
+            // target card
+            card(ui, SURFACE, |ui| {
+                ui.label(RichText::new("扫描目标").size(12.0).color(MUTED).strong());
+                ui.add_space(8.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.target)
+                        .hint_text("拖入技能文件夹，或粘贴 GitHub 地址")
+                        .desired_width(f32::INFINITY)
+                        .font(FontId::proportional(13.5)),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ghost_button(ui, "浏览…") {
+                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                            self.target = dir.display().to_string();
+                        }
+                    }
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new("支持拖放 · 也可以粘贴 GitHub 地址远程扫描")
+                            .size(11.0)
+                            .color(MUTED),
+                    );
+                });
+            });
+
             ui.add_space(12.0);
 
-            // ---- target picker ----
-            ui.label(RichText::new("扫描目标").size(13.0).color(MUTED));
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                let edit = ui.add(
-                    egui::TextEdit::singleline(&mut self.target)
-                        .hint_text("拖入技能文件夹 / 技能文件，或粘贴 github:owner/repo")
-                        .desired_width(f32::INFINITY),
-                );
-                if ui.button("浏览…").clicked() {
-                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                        self.target = dir.display().to_string();
+            // options + scan button card
+            card(ui, SURFACE, |ui| {
+                ui.horizontal(|ui| {
+                    let (rect, response) =
+                        ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::click());
+                    if response.clicked() {
+                        self.security_only = !self.security_only;
                     }
-                    let _ = edit;
-                }
-            });
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new("也可以直接把文件夹或文件拖进这个窗口")
-                    .size(11.5)
-                    .color(MUTED),
-            );
-            ui.add_space(10.0);
-
-            ui.checkbox(
-                &mut self.security_only,
-                RichText::new("只检查安全问题（推荐 · 隐藏风格/规范类提示）").size(13.0),
-            );
-            ui.add_space(10.0);
-
-            let scanning = matches!(self.phase, Phase::Scanning);
-            let can_scan = !self.target.trim().is_empty() && !scanning;
-            let btn = egui::Button::new(
-                RichText::new(if scanning {
+                    let painter = ui.painter();
+                    if self.security_only {
+                        painter.rect_filled(rect, 5.0, AMBER);
+                        painter.text(
+                            rect.center(),
+                            Align2::CENTER_CENTER,
+                            "✓",
+                            FontId::proportional(12.0),
+                            Color32::from_rgb(28, 20, 6),
+                        );
+                    } else {
+                        painter.rect_filled(rect, 5.0, SURFACE_IN);
+                        painter.rect_stroke(rect, 5.0, Stroke::new(1.0_f32, HAIRLINE));
+                    }
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new("只检查安全问题（推荐）")
+                            .size(13.0)
+                            .color(TEXT),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new("隐藏风格 / 规范类提示")
+                            .size(11.0)
+                            .color(MUTED),
+                    );
+                });
+                ui.add_space(14.0);
+                let scanning = matches!(self.phase, Phase::Scanning);
+                let can_scan = !self.target.trim().is_empty() && !scanning;
+                let text = if scanning {
                     "扫描中…"
                 } else {
-                    "▶  开始扫描"
-                })
-                .size(15.0)
-                .strong(),
-            )
-            .min_size(egui::vec2(160.0, 40.0))
-            .fill(if can_scan { ACCENT } else { CARD })
-            .stroke(Stroke::new(1.0_f32, ACCENT));
-            if ui.add_enabled(can_scan, btn).clicked() {
-                self.start_scan(ctx.clone());
-            }
-            ui.add_space(12.0);
-            ui.separator();
-            ui.add_space(8.0);
+                    "开始扫描"
+                };
+                if gold_button(ui, text, can_scan) {
+                    self.start_scan(ctx.clone());
+                }
+            });
+
+            ui.add_space(14.0);
 
             // ---- status / result ----
             match &mut self.phase {
                 Phase::Idle => {
-                    ui.vertical_centered(|ui| {
-                        ui.add_space(28.0);
-                        ui.label(RichText::new("拖入或填入一个技能").size(14.0).color(MUTED));
-                        ui.add_space(4.0);
-                        ui.label(RichText::new("点「开始扫描」").size(14.0).color(MUTED));
-                        ui.add_space(10.0);
-                        ui.label(
-                            RichText::new("装技能之前扫一下 · 红绿灯告诉你能不能装")
-                                .size(12.0)
-                                .color(MUTED),
-                        );
+                    ui.add_space(24.0);
+                    card(ui, SURFACE_IN, |ui| {
+                        ui.horizontal(|ui| {
+                            let (rect, _) =
+                                ui.allocate_exact_size(Vec2::new(48.0, 48.0), Sense::hover());
+                            ui.painter().circle_filled(
+                                rect.center(),
+                                23.0,
+                                Color32::from_rgba_unmultiplied(245, 166, 35, 22),
+                            );
+                            ui.painter().text(
+                                rect.center(),
+                                Align2::CENTER_CENTER,
+                                "⛨",
+                                FontId::proportional(22.0),
+                                AMBER,
+                            );
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new("装技能之前，先扫一下").size(15.0).color(TEXT),
+                                );
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new("红绿灯告诉你这个技能能不能装")
+                                        .size(12.0)
+                                        .color(MUTED),
+                                );
+                            });
+                        });
                     });
                 }
                 Phase::Scanning => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.add_space(8.0);
+                        ui.add_space(10.0);
                         ui.label(
                             RichText::new(format!("正在扫描 {} …", shorten(&self.target, 40)))
-                                .size(13.5),
+                                .size(13.5)
+                                .color(TEXT),
                         );
                     });
                 }
                 Phase::Failed(msg) => {
-                    egui::Frame::none()
-                        .fill(Color32::from_rgb(66, 30, 32))
-                        .rounding(10.0)
-                        .inner_margin(14.0)
-                        .show(ui, |ui| {
-                            ui.label(RichText::new(format!("✗ {msg}")).size(13.5).color(BAD));
-                        });
+                    card(ui, Color32::from_rgb(58, 26, 28), |ui| {
+                        ui.label(
+                            RichText::new(format!("扫描失败 · {msg}"))
+                                .size(13.5)
+                                .color(RED),
+                        );
+                    });
                 }
                 Phase::Done(outcome) => {
                     render_outcome(ui, outcome);
@@ -421,73 +573,77 @@ impl App {
 
 fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
     let level = outcome.verdict.level;
-    let (bg, fg, icon) = match level {
-        VerdictLevel::Green => (Color32::from_rgb(32, 66, 44), OK, "\u{1f7e2}"),
-        VerdictLevel::Yellow => (Color32::from_rgb(72, 62, 26), WARN, "\u{1f7e1}"),
-        VerdictLevel::Red => (Color32::from_rgb(74, 32, 28), BAD, "\u{1f534}"),
+    let (accent, headline) = match level {
+        VerdictLevel::Green => (GREEN, "没发现明显问题，可以安装"),
+        VerdictLevel::Yellow => (AMBER, "有可疑点，建议看看下方说明"),
+        VerdictLevel::Red => (RED, "发现密钥 / 注入语句，不建议安装"),
     };
-    egui::Frame::none()
-        .fill(bg)
-        .rounding(12.0)
-        .stroke(Stroke::new(1.0_f32, fg))
-        .inner_margin(16.0)
-        .show(ui, |ui| {
-            ui.label(
-                RichText::new(format!("{icon} {}", plain_headline(level)))
-                    .size(17.0)
-                    .color(fg)
-                    .strong(),
-            );
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(format!(
-                    "综合评分 {}/100  ·  等级 {}  ·  {} 个技能",
-                    outcome.result.worst_score(),
-                    outcome
-                        .result
-                        .skills
-                        .iter()
-                        .map(|s| s.grade.as_str())
-                        .collect::<Vec<_>>()
-                        .join("/"),
-                    outcome.result.skills.len()
-                ))
-                .size(12.5)
-                .color(MUTED),
-            );
-        });
 
-    ui.add_space(10.0);
+    // verdict card: colored ring icon + headline + big score
+    card(ui, SURFACE, |ui| {
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(36.0, 36.0), Sense::hover());
+            ui.painter().circle_filled(rect.center(), 15.0, accent);
+            ui.painter().circle_filled(rect.center(), 7.5, SURFACE);
+            ui.add_space(12.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(headline).size(17.0).color(accent).strong());
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!("{}", outcome.result.worst_score()))
+                            .size(26.0)
+                            .color(TEXT)
+                            .strong(),
+                    );
+                    ui.label(RichText::new("/100").size(12.0).color(MUTED));
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} 个技能 · 等级 {}",
+                            outcome.result.skills.len(),
+                            outcome
+                                .result
+                                .skills
+                                .iter()
+                                .map(|s| s.grade.as_str())
+                                .collect::<Vec<_>>()
+                                .join("/")
+                        ))
+                        .size(11.5)
+                        .color(MUTED),
+                    );
+                });
+            });
+        });
+    });
+
+    ui.add_space(12.0);
+
+    // action row
     ui.horizontal(|ui| {
-        if ui
-            .button(RichText::new("📄 打开 HTML 报告").size(13.0))
-            .clicked()
-        {
+        if ghost_button(ui, "打开报告") {
             crate::cli::open_in_browser(&outcome.report_path);
         }
-        if ui
-            .button(RichText::new("🛡 信任此技能（防变卦）").size(13.0))
-            .clicked()
-        {
+        ui.add_space(6.0);
+        if ghost_button(ui, "信任此技能") {
             outcome.trusted_note = Some(trust(outcome));
         }
+        if let Some(note) = &outcome.trusted_note {
+            ui.add_space(8.0);
+            ui.label(RichText::new(note).size(11.5).color(GREEN));
+        }
     });
-    if let Some(note) = &outcome.trusted_note {
-        ui.add_space(4.0);
-        ui.label(RichText::new(note).size(12.0).color(OK));
-    }
     ui.add_space(4.0);
     ui.label(
         RichText::new(outcome.report_path.display().to_string())
-            .size(11.0)
+            .size(10.5)
             .color(MUTED),
     );
 
-    ui.add_space(10.0);
-    ui.separator();
-    ui.add_space(6.0);
+    ui.add_space(12.0);
 
-    // Findings, plain-language first.
+    // findings
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -497,59 +653,72 @@ fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
                     continue;
                 }
                 any = true;
-                ui.label(
-                    RichText::new(format!(
-                        "{}{}  ·  {}/100",
-                        skill.skill_name,
-                        if skill.kind == SkillKind::Standalone {
-                            "（独立技能）"
-                        } else {
-                            ""
-                        },
-                        skill.score
-                    ))
-                    .size(13.5)
-                    .strong(),
-                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(&skill.skill_name)
+                            .size(14.0)
+                            .color(TEXT)
+                            .strong(),
+                    );
+                    if skill.kind == SkillKind::Standalone {
+                        ui.label(RichText::new("独立技能").size(10.5).color(MUTED));
+                    }
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(format!("{}/100", skill.score))
+                            .size(11.5)
+                            .color(MUTED),
+                    );
+                });
+                ui.add_space(8.0);
                 for f in &skill.findings {
                     let dot = match f.severity {
-                        Severity::Critical | Severity::High => BAD,
-                        Severity::Medium => WARN,
+                        Severity::Critical | Severity::High => RED,
+                        Severity::Medium => AMBER,
                         _ => MUTED,
                     };
-                    let plain = crate::plain::explain(&f.rule_id, f.category);
-                    let avail = ui.available_width().max(120.0);
-                    let max_cells = ((avail / 24.0) * 2.0).max(12.0) as usize;
-                    ui.horizontal_top(|ui| {
-                        let (rect, _) =
-                            ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-                        ui.painter().circle_filled(rect.center(), 3.5, dot);
-                        ui.add_space(4.0);
-                        ui.vertical(|ui| {
-                            for line_text in wrap_cells(plain, max_cells) {
-                                ui.label(RichText::new(line_text).size(12.5));
-                            }
+                    card(ui, SURFACE_IN, |ui| {
+                        ui.horizontal_top(|ui| {
+                            let (rect, _) =
+                                ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
+                            ui.painter().circle_filled(rect.center(), 3.5, dot);
+                            ui.add_space(6.0);
+                            ui.vertical(|ui| {
+                                let plain = crate::plain::explain(&f.rule_id, f.category);
+                                let avail = ui.available_width().max(120.0);
+                                let max_cells = ((avail / 24.0) * 2.0).max(12.0) as usize;
+                                for line_text in wrap_cells(plain, max_cells) {
+                                    ui.label(RichText::new(line_text).size(12.5).color(TEXT));
+                                }
+                                ui.add_space(3.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} · {}{}",
+                                        f.rule_id,
+                                        f.file,
+                                        f.line.map(|n| format!(":{n}")).unwrap_or_default()
+                                    ))
+                                    .size(10.5)
+                                    .color(MUTED),
+                                );
+                            });
                         });
-                    });
-                    ui.horizontal(|ui| {
-                        ui.add_space(12.0);
-                        ui.label(
-                            RichText::new(format!(
-                                "{} · {}{}",
-                                f.rule_id,
-                                f.file,
-                                f.line.map(|n| format!(":{n}")).unwrap_or_default()
-                            ))
-                            .size(10.5)
-                            .color(MUTED),
-                        );
                     });
                     ui.add_space(6.0);
                 }
-                ui.add_space(8.0);
+                ui.add_space(6.0);
             }
             if !any {
-                ui.label(RichText::new("没有发现值得注意的问题").size(12.5).color(OK));
+                ui.vertical_centered(|ui| {
+                    ui.add_space(18.0);
+                    ui.label(
+                        RichText::new("没有发现值得注意的问题")
+                            .size(13.0)
+                            .color(GREEN),
+                    );
+                    ui.add_space(18.0);
+                });
             }
         });
 }
@@ -590,22 +759,6 @@ fn trust(outcome: &Outcome) -> String {
     }
 }
 
-fn plain_headline(level: VerdictLevel) -> &'static str {
-    match level {
-        VerdictLevel::Green => "没发现明显问题，可以安装",
-        VerdictLevel::Yellow => "有可疑点，建议看看下方说明",
-        VerdictLevel::Red => "发现密钥 / 注入语句，不建议安装",
-    }
-}
-
-fn shorten(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        return s.to_string();
-    }
-    let head: String = s.chars().take(max.saturating_sub(1)).collect();
-    format!("{head}…")
-}
-
 /// Manual CJK-aware wrapping: the Label::wrap path is unreliable inside
 /// horizontal layouts on egui 0.27, so we break lines ourselves.
 fn wrap_cells(s: &str, max_cells: usize) -> Vec<String> {
@@ -628,4 +781,12 @@ fn wrap_cells(s: &str, max_cells: usize) -> Vec<String> {
         lines.push(String::new());
     }
     lines
+}
+
+fn shorten(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let head: String = s.chars().take(max.saturating_sub(1)).collect();
+    format!("{head}…")
 }

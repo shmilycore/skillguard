@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one egui code path, no terminal involved). Brand-styled dark window with
   the shield wordmark: drag in a folder/file or paste `github:owner/repo`,
   a security-only toggle (on by default), scan on a background thread, then
+  a navy/amber visual system (gradient shield badge, version pill, rounded
+  cards with hairline borders, gold gradient primary button) and
   a traffic-light verdict card with score/grade, plain-language findings,
   one-click "open HTML report" and "trust this skill". Release builds are
   windowed-subsystem on Windows (no console flash); CLI commands keep their
