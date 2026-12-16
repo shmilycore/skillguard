@@ -9,6 +9,8 @@ Every release asset (binary package) carries the version in its file
 name, e.g. `skillguard-2.2.0-beta.2-x86_64-windows.exe`; historical
 releases were renamed retroactively.
 
+> 中文版见 **[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)**.
+
 ## [2.2.0-beta.2] - 2026-12-16 (pre-release)
 
 ### Changed

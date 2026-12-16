@@ -333,9 +333,9 @@ skillguard/
 ├── scripts/ci.sh          # local CI suite
 ├── README.md
 ├── README.zh-CN.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── SECURITY.md
+├── CHANGELOG.md / CHANGELOG.zh-CN.md
+├── CONTRIBUTING.md / CONTRIBUTING.zh-CN.md
+├── SECURITY.md / SECURITY.zh-CN.md
 └── LICENSE
 ```
 

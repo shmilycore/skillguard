@@ -2,6 +2,8 @@
 
 Thanks for your interest in making Agent Skills safer to ship.
 
+> 中文版见 **[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)**.
+
 ## Ground rules
 
 - By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).
@@ -56,7 +58,8 @@ but please do not.
 4. Add tests in `tests/port_parity.rs`, ideally with **both** a positive hit
    and a false-positive guard.
 5. Document the rule in the tables in `README.md` and `README.zh-CN.md`.
-6. Add an entry to `CHANGELOG.md` under `## [Unreleased]`.
+6. Add an entry to `CHANGELOG.md` **and** `CHANGELOG.zh-CN.md` under
+   `## [Unreleased]`.
 
 Rules must be deterministic and must not perform network I/O.
 
@@ -73,8 +76,9 @@ Open an issue with:
 - Keep PRs focused: one rule, one fix, or one doc change per PR where practical.
 - **All CI checks must pass before pushing**: `sh scripts/ci.sh`.
 - **Check the description files on every push.** After any change, go through
-  `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
-  `SECURITY.md` and the repository About description one by one and update
+  `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`,
+  `CONTRIBUTING.md`, `CONTRIBUTING.zh-CN.md`, `SECURITY.md`,
+  `SECURITY.zh-CN.md` and the repository About description one by one and update
   whatever the change affects (version numbers, usage, feature lists, sample
   output). Never leave them stale.
 - New behaviour needs new tests.
@@ -87,7 +91,8 @@ Open an issue with:
    last release (code, docs, config, assets) and confirm it is correct and
    up to date — no file ships unverified. Then run the full suite
    (`sh scripts/ci.sh`, all tests green).
-2. Update `CHANGELOG.md` and bump `version` in `Cargo.toml`; re-check every
+2. Update `CHANGELOG.md` and `CHANGELOG.zh-CN.md` and bump `version` in
+   `Cargo.toml`; re-check every
    description file listed above.
 3. Ensure CI is green on all platforms in the matrix.
 4. Tag `vX.Y.Z` and publish a GitHub Release (the `Release binaries`
