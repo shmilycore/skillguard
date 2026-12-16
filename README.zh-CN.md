@@ -95,7 +95,8 @@ Unblock-File .\skillguard.exe
 ```
 
 这是针对未签名程序的信誉提示，不代表文件有问题。彻底消除需要代码签名
-（如 Azure Trusted Signing），已在路线图中。
+（如 Azure Trusted Signing），但签名证书是持续性开销，零成本发行承担不起
+——见下方路线图条目。
 
 </details>
 
@@ -306,7 +307,7 @@ skillguard/
 - [x] 红绿灯判定 + 白话解释
 - [x] `--focus security`（个人使用默认隐藏质量类规则）
 - [x] `skillguard trust` / `check` 防变卦体检
-- [ ] 代码签名（消除 Windows SmartScreen 警告）
+- [ ] ~~代码签名（消除 Windows SmartScreen 警告）~~ —— 已搁置：签名证书是持续性开销，零成本发行承担不起
 - [ ] SARIF 输出，接入 GitHub code scanning
 - [ ] `skillguard init` 新技能脚手架
 - [ ] 可选的高熵字符串检测

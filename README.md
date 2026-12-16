@@ -108,8 +108,9 @@ Unblock-File .\skillguard.exe
 ```
 
 This is a reputation-based warning on unsigned executables — it does not mean
-the file is unsafe. Proper elimination requires code signing (e.g. Azure
-Trusted Signing), which is on the roadmap.
+the file is unsafe. Proper elimination would require code signing (e.g. Azure
+Trusted Signing), but that carries a recurring certificate cost this
+zero-cost distribution cannot sustain — see the roadmap entry below.
 
 </details>
 
@@ -355,7 +356,7 @@ skillguard/
 - [x] Traffic-light verdict + plain-language explanations
 - [x] `--focus security` (quality rules hidden for individual users)
 - [x] `skillguard trust` / `check` — post-install tamper detection
-- [ ] Code signing (removes the Windows SmartScreen warning)
+- [ ] ~~Code signing (removes the Windows SmartScreen warning)~~ — shelved: a code-signing certificate is a recurring cost this zero-cost distribution cannot sustain
 - [ ] SARIF output for GitHub code scanning
 - [ ] `skillguard init` scaffolding for new skills
 - [ ] Optional entropy-based high-entropy string detector
