@@ -1,31 +1,79 @@
 //! Native GUI window — the double-click experience.
 //!
-//! Visual language: deep navy surfaces, amber-gold accent, generous
-//! whitespace and rounded cards (Linear/Raycast-grade polish). One egui
-//! code path renders on Windows / macOS / Linux; scanning, reports and the
-//! trust store reuse the library layer unchanged.
+//! Design language: warm-paper magazine style (matches the HTML report's
+//! serif editorial identity). Light mode is the default — paper white,
+//! hairline borders, serif display headings, restrained amber accents; dark
+//! mode is the warm-black counterpart. Fonts are embedded subsets of
+//! Noto Sans SC (UI) + Noto Serif SC (display), with system CJK fonts as a
+//! fallback for rare glyphs. One code path renders on Windows / macOS /
+//! Linux; scanning, reports and the trust store reuse the library layer.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use eframe::egui::{
-    self, pos2, Align2, Color32, FontId, Rect, RichText, Sense, Shape, Stroke, Vec2,
+    self, pos2, Align2, Color32, FontId, Rect, RichText, Sense, Shape, Stroke, TextStyle, Vec2,
 };
 
 use crate::models::{Focus, ScanResult, Severity, SkillKind};
 use crate::plain::{Verdict, VerdictLevel};
 
-// ---- palette (design spec: navy bg + amber gold accent) ----
-const BG: Color32 = Color32::from_rgb(13, 20, 33); // #0D1421
-const SURFACE: Color32 = Color32::from_rgb(23, 34, 47); // #17222F
-const SURFACE_IN: Color32 = Color32::from_rgb(16, 26, 40); // #101A28
-const HAIRLINE: Color32 = Color32::from_rgba_premultiplied(18, 18, 18, 18); // ~7% white
-const TEXT: Color32 = Color32::from_rgb(226, 232, 240); // #E2E8F0
-const MUTED: Color32 = Color32::from_rgb(120, 135, 158); // #78879E
-const AMBER: Color32 = Color32::from_rgb(245, 166, 35); // #F5A623
-const AMBER_HI: Color32 = Color32::from_rgb(255, 211, 122); // #FFD37A
-const GREEN: Color32 = Color32::from_rgb(52, 211, 153); // #34D399
-const RED: Color32 = Color32::from_rgb(248, 113, 113); // #F87171
+// ---------------------------------------------------------------------------
+// Palette — warm paper (light) / warm ink (dark)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+struct Palette {
+    bg: Color32,
+    surface: Color32,
+    surface_in: Color32,
+    hairline: Color32,
+    text: Color32,
+    muted: Color32,
+    accent: Color32,
+    accent_hi: Color32,
+    accent_deep: Color32,
+    on_accent: Color32,
+    green: Color32,
+    red: Color32,
+    shadow: Option<Color32>,
+}
+
+fn palette(dark: bool) -> Palette {
+    if dark {
+        Palette {
+            bg: Color32::from_rgb(24, 21, 18), // warm ink
+            surface: Color32::from_rgb(33, 29, 25),
+            surface_in: Color32::from_rgb(41, 36, 31),
+            hairline: Color32::from_rgba_premultiplied(26, 26, 26, 26),
+            text: Color32::from_rgb(231, 229, 228),
+            muted: Color32::from_rgb(168, 162, 158),
+            accent: Color32::from_rgb(245, 166, 35),
+            accent_hi: Color32::from_rgb(255, 211, 122),
+            accent_deep: Color32::from_rgb(196, 124, 18),
+            on_accent: Color32::from_rgb(30, 22, 8),
+            green: Color32::from_rgb(52, 211, 153),
+            red: Color32::from_rgb(248, 113, 113),
+            shadow: None,
+        }
+    } else {
+        Palette {
+            bg: Color32::from_rgb(250, 249, 246), // warm paper
+            surface: Color32::from_rgb(255, 255, 255),
+            surface_in: Color32::from_rgb(245, 244, 240),
+            hairline: Color32::from_rgba_premultiplied(26, 25, 23, 26),
+            text: Color32::from_rgb(28, 25, 23),
+            muted: Color32::from_rgb(120, 113, 108),
+            accent: Color32::from_rgb(217, 119, 6), // deep amber, readable on white
+            accent_hi: Color32::from_rgb(245, 166, 35),
+            accent_deep: Color32::from_rgb(180, 83, 9),
+            on_accent: Color32::from_rgb(255, 251, 235),
+            green: Color32::from_rgb(4, 120, 87),
+            red: Color32::from_rgb(185, 28, 28),
+            shadow: Some(Color32::from_rgba_premultiplied(28, 25, 23, 14)),
+        }
+    }
+}
 
 #[derive(Default)]
 enum Phase {
@@ -50,13 +98,14 @@ struct App {
     phase: Phase,
     rx: Option<mpsc::Receiver<Result<Outcome, String>>>,
     start_scan_now: bool,
+    dark: bool,
 }
 
 pub fn run() -> Result<(), eframe::Error> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([620.0, 780.0])
-            .with_min_inner_size([520.0, 620.0])
+            .with_inner_size([640.0, 800.0])
+            .with_min_inner_size([540.0, 640.0])
             .with_title("skillguard · Agent Skill 安全审计")
             .with_icon(egui::IconData {
                 rgba: include_bytes!("../assets/skillguard-64.rgba").to_vec(),
@@ -70,7 +119,7 @@ pub fn run() -> Result<(), eframe::Error> {
         options,
         Box::new(|cc| {
             install_fonts(&cc.egui_ctx);
-            style(&cc.egui_ctx);
+            apply_visuals(&cc.egui_ctx, false);
             let mut app = App {
                 security_only: true,
                 ..Default::default()
@@ -82,6 +131,10 @@ pub fn run() -> Result<(), eframe::Error> {
                     app.start_scan_now = true;
                 }
             }
+            if std::env::var("SKILLGUARD_GUI_DARK").is_ok() {
+                app.dark = true;
+                apply_visuals(&cc.egui_ctx, true);
+            }
             Box::new(app)
         }),
     )
@@ -91,58 +144,98 @@ pub fn run() -> Result<(), eframe::Error> {
 // Fonts & theme
 // ---------------------------------------------------------------------------
 
-/// Load a system CJK font so Chinese text renders everywhere.
+/// Embedded subset fonts: Noto Sans SC (UI) + Noto Serif SC (display
+/// headings), with system CJK fonts appended as a fallback for rare glyphs.
 fn install_fonts(ctx: &egui::Context) {
-    const CANDIDATES: &[&str] = &[
-        "C:/Windows/Fonts/simhei.ttf",
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "sans-reg".to_string(),
+        egui::FontData::from_owned(
+            include_bytes!("../assets/fonts/NotoSansSC-Regular.subset.otf").to_vec(),
+        ),
+    );
+    fonts.font_data.insert(
+        "serif".to_string(),
+        egui::FontData::from_owned(
+            include_bytes!("../assets/fonts/NotoSerifSC-SemiBold.subset.otf").to_vec(),
+        ),
+    );
+
+    set_family(&mut fonts, egui::FontFamily::Proportional, &["sans-reg"]);
+    set_family(&mut fonts, egui::FontFamily::Monospace, &["sans-reg"]);
+    set_family(
+        &mut fonts,
+        egui::FontFamily::Name("serif".into()),
+        &["serif"],
+    );
+
+    // System CJK fallbacks for glyphs outside the subset (paths, skill
+    // names, anything rare).
+    const FALLBACKS: &[&str] = &[
         "C:/Windows/Fonts/msyh.ttc",
-        "C:/Windows/Fonts/simsun.ttc",
-        "C:/Windows/Fonts/msyhl.ttc",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "C:/Windows/Fonts/simhei.ttf",
         "/System/Library/Fonts/PingFang.ttc",
         "/System/Library/Fonts/Hiragino Sans GB.ttc",
-        "/System/Library/Fonts/STHeiti Light.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ];
-    for path in CANDIDATES {
+    let mut fb_index = 0usize;
+    for path in FALLBACKS {
         if let Ok(data) = std::fs::read(path) {
-            let mut fonts = egui::FontDefinitions::default();
+            let name = format!("sys-cjk-{fb_index}");
+            fb_index += 1;
             fonts
                 .font_data
-                .insert("cjk".to_string(), egui::FontData::from_owned(data));
-            fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .push("cjk".to_string());
-            fonts
-                .families
-                .entry(egui::FontFamily::Monospace)
-                .or_default()
-                .push("cjk".to_string());
-            ctx.set_fonts(fonts);
-            return;
+                .insert(name.clone(), egui::FontData::from_owned(data));
+            push_family(&mut fonts, egui::FontFamily::Proportional, &name);
+            push_family(&mut fonts, egui::FontFamily::Monospace, &name);
+            push_family(&mut fonts, egui::FontFamily::Name("serif".into()), &name);
         }
+    }
+    ctx.set_fonts(fonts);
+}
+
+fn set_family(fonts: &mut egui::FontDefinitions, family: egui::FontFamily, names: &[&str]) {
+    let list = fonts.families.entry(family).or_default();
+    list.clear();
+    for n in names {
+        list.push((*n).to_string());
     }
 }
 
-fn style(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = BG;
-    visuals.window_fill = BG;
-    visuals.extreme_bg_color = SURFACE;
-    visuals.faint_bg_color = SURFACE_IN;
-    visuals.selection.bg_fill = AMBER;
-    visuals.hyperlink_color = AMBER_HI;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, AMBER);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, AMBER_HI);
-    ctx.set_visuals(visuals);
+fn push_family(fonts: &mut egui::FontDefinitions, family: egui::FontFamily, name: &str) {
+    fonts
+        .families
+        .entry(family)
+        .or_default()
+        .push(name.to_string());
+}
+
+fn apply_visuals(ctx: &egui::Context, dark: bool) {
+    let p = palette(dark);
+    let mut v = if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    v.panel_fill = p.bg;
+    v.window_fill = p.bg;
+    v.extreme_bg_color = p.surface;
+    v.faint_bg_color = p.surface_in;
+    v.selection.bg_fill = p.accent;
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.hairline);
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.hairline);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.accent);
+    v.widgets.active.bg_stroke = Stroke::new(1.0_f32, p.accent_deep);
+    ctx.set_visuals(v);
+    // Register the custom serif text style (required before first use).
+    ctx.style_mut(|s| {
+        s.text_styles.insert(
+            TextStyle::Name("serif".into()),
+            FontId::new(16.0, egui::FontFamily::Name("serif".into())),
+        );
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -161,86 +254,113 @@ fn gradient_rect(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Colo
     painter.add(Shape::mesh(mesh));
 }
 
-/// A card: filled surface, hairline border, rounded corners.
-fn card(ui: &mut egui::Ui, fill: Color32, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::none()
+/// Magazine card: surface, hairline, soft shadow (light mode), rounded.
+fn card(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    fill: Color32,
+    shadow: bool,
+    add: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    let mut frame = egui::Frame::none()
         .fill(fill)
-        .rounding(12.0)
-        .stroke(Stroke::new(1.0_f32, HAIRLINE))
-        .inner_margin(egui::Margin::same(16.0))
-        .show(ui, add);
+        .rounding(14.0)
+        .stroke(Stroke::new(1.0_f32, p.hairline))
+        .inner_margin(egui::Margin::same(18.0));
+    if shadow {
+        if let Some(col) = p.shadow {
+            frame = frame.shadow(egui::epaint::Shadow {
+                offset: Vec2::new(0.0, 3.0),
+                blur: 8.0,
+                spread: 0.0,
+                color: col,
+            });
+        }
+    }
+    frame.show(ui, add).response
 }
 
-/// Primary gold button, full remaining width (capped), dark label.
-fn gold_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
-    let w = ui.available_width().min(360.0);
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, 48.0), Sense::click());
+/// Hairline divider across the available width.
+fn hairline(ui: &mut egui::Ui, p: &Palette) {
+    let w = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, p.hairline);
+}
+
+/// Primary gold button — gradient fill, cream label, soft shadow.
+fn gold_button(ui: &mut egui::Ui, p: &Palette, text: &str, enabled: bool) -> bool {
+    let w = ui.available_width().min(420.0);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, 50.0), Sense::click());
     let painter = ui.painter().with_clip_rect(rect);
     if enabled {
-        let base = if response.hovered() { AMBER_HI } else { AMBER };
-        painter.rect_filled(rect, 10.0, base);
-        let sheen = Rect::from_min_max(pos2(rect.left(), rect.center().y), rect.max);
-        gradient_rect(
-            &painter,
-            sheen,
-            Color32::from_rgba_unmultiplied(255, 255, 255, 22),
-            Color32::from_rgba_unmultiplied(0, 0, 0, 34),
-        );
+        if let Some(col) = p.shadow {
+            let shadow_rect = rect.translate(Vec2::new(0.0, 3.0));
+            painter.rect_filled(shadow_rect, 12.0, col);
+        }
+        let (c1, c2) = if response.hovered() {
+            (p.accent_hi, p.accent)
+        } else {
+            (p.accent, p.accent_deep)
+        };
+        gradient_rect(&painter, rect, c1, c2);
     } else {
-        painter.rect_filled(rect, 10.0, SURFACE);
+        painter.rect_filled(rect, 12.0, p.surface_in);
+        painter.rect_stroke(rect, 12.0, Stroke::new(1.0_f32, p.hairline));
     }
-    let label = if enabled {
-        Color32::from_rgb(28, 20, 6)
-    } else {
-        Color32::from_rgb(160, 172, 192)
-    };
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
-        FontId::proportional(15.5),
-        label,
+        FontId::proportional(15.0),
+        if enabled { p.on_accent } else { p.muted },
     );
     response.clicked() && enabled
 }
 
-/// Secondary outline button.
-fn ghost_button(ui: &mut egui::Ui, text: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(96.0, 38.0), Sense::click());
+/// Quiet outline button.
+fn ghost_button(ui: &mut egui::Ui, p: &Palette, text: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(104.0, 38.0), Sense::click());
     let painter = ui.painter();
-    let stroke = if response.hovered() {
-        Stroke::new(1.0_f32, AMBER)
-    } else {
-        Stroke::new(1.0_f32, HAIRLINE)
-    };
-    painter.rect_filled(rect, 8.0, SURFACE_IN);
-    painter.rect_stroke(rect, 8.0, stroke);
+    painter.rect_filled(rect, 10.0, p.surface);
+    painter.rect_stroke(
+        rect,
+        10.0,
+        if response.hovered() {
+            Stroke::new(1.0_f32, p.accent)
+        } else {
+            Stroke::new(1.0_f32, p.hairline)
+        },
+    );
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
         FontId::proportional(13.0),
-        if response.hovered() { AMBER_HI } else { MUTED },
+        if response.hovered() {
+            p.accent
+        } else {
+            p.muted
+        },
     );
     response.clicked()
 }
 
-/// Gold shield badge (gradient rounded square + glyph).
-fn shield_badge(ui: &mut egui::Ui, size: f32) {
+/// Small gold shield badge (gradient rounded square).
+fn shield_badge(ui: &mut egui::Ui, p: &Palette, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(size, size), Sense::hover());
     let painter = ui.painter();
-    gradient_rect(painter, rect, AMBER_HI, Color32::from_rgb(196, 124, 18));
+    gradient_rect(painter, rect, p.accent_hi, p.accent_deep);
     painter.rect_stroke(
         rect,
-        size * 0.22,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 60)),
+        size * 0.28,
+        Stroke::new(1.0_f32, Color32::from_rgba_premultiplied(255, 255, 255, 51)),
     );
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         "⛨",
-        FontId::proportional(size * 0.52),
-        Color32::from_rgb(30, 22, 8),
+        FontId::proportional(size * 0.5),
+        p.on_accent,
     );
 }
 
@@ -322,6 +442,8 @@ fn do_scan(spec: &str, focus: Focus) -> Result<Outcome, String> {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let p = palette(self.dark);
+
         if self.start_scan_now && matches!(self.phase, Phase::Idle) {
             self.start_scan_now = false;
             self.start_scan(ctx.clone());
@@ -357,171 +479,188 @@ impl eframe::App for App {
             self.target = first;
         }
 
-        // ---- header ----
+        // ---- header: pure typography, no boxes ----
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
-            ui.add_space(18.0);
+            ui.add_space(20.0);
             ui.horizontal(|ui| {
-                ui.add_space(20.0);
-                shield_badge(ui, 42.0);
-                ui.add_space(12.0);
+                ui.add_space(22.0);
+                shield_badge(ui, &p, 30.0);
+                ui.add_space(11.0);
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("SKILLGUARD").size(21.0).color(TEXT).strong());
-                        ui.add_space(8.0);
-                        let pill = format!("v{}", crate::VERSION);
-                        let (rect, _) =
-                            ui.allocate_exact_size(Vec2::new(88.0, 18.0), Sense::hover());
-                        ui.painter().rect_filled(
-                            rect,
-                            9.0,
-                            Color32::from_rgba_unmultiplied(245, 166, 35, 28),
+                        ui.label(
+                            RichText::new("SKILLGUARD")
+                                .text_style(TextStyle::Name("serif".into()))
+                                .size(19.0)
+                                .color(p.text),
                         );
-                        ui.painter().text(
-                            rect.center(),
-                            Align2::CENTER_CENTER,
-                            pill,
-                            FontId::proportional(10.5),
-                            AMBER_HI,
+                        ui.add_space(9.0);
+                        ui.label(
+                            RichText::new(format!("v{}", crate::VERSION))
+                                .size(10.0)
+                                .color(p.muted),
                         );
                     });
                     ui.label(
                         RichText::new("Agent Skill 安全审计 · 密钥 / 危险命令 / 提示注入")
-                            .size(11.5)
-                            .color(MUTED),
+                            .size(10.5)
+                            .color(p.muted),
                     );
                 });
+                // theme toggle, pushed to the right edge
+                let w = ui.available_width();
+                ui.add_space((w - 104.0).max(6.0));
+                let label = if self.dark {
+                    "浅色模式"
+                } else {
+                    "深色模式"
+                };
+                if ghost_button(ui, &p, label) {
+                    self.dark = !self.dark;
+                    apply_visuals(ctx, self.dark);
+                }
             });
-            ui.add_space(16.0);
+            ui.add_space(14.0);
+            ui.horizontal(|ui| {
+                ui.add_space(22.0);
+                hairline(ui, &p);
+            });
+            ui.add_space(4.0);
         });
 
         // ---- footer ----
         egui::TopBottomPanel::bottom("footer").show(ctx, |ui| {
-            ui.add_space(8.0);
+            ui.add_space(10.0);
             ui.horizontal(|ui| {
-                ui.add_space(20.0);
+                ui.add_space(22.0);
                 ui.label(
                     RichText::new("报告自包含，可离线打开与转发")
-                        .size(10.5)
-                        .color(MUTED),
+                        .size(10.0)
+                        .color(p.muted),
                 );
             });
-            ui.add_space(8.0);
+            ui.add_space(10.0);
         });
 
         // ---- body ----
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.add_space(4.0);
+            ui.add_space(30.0);
 
-            // target card
-            card(ui, SURFACE, |ui| {
-                ui.label(RichText::new("扫描目标").size(12.0).color(MUTED).strong());
-                ui.add_space(8.0);
+            ui.label(RichText::new("扫描目标").size(11.0).color(p.muted));
+            ui.add_space(9.0);
+            ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.target)
                         .hint_text("拖入技能文件夹，或粘贴 GitHub 地址")
-                        .desired_width(f32::INFINITY)
+                        .desired_width(ui.available_width().max(120.0) - 116.0)
                         .font(FontId::proportional(13.5)),
                 );
                 ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ghost_button(ui, "浏览…") {
-                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                            self.target = dir.display().to_string();
-                        }
+                if ghost_button(ui, &p, "浏览…") {
+                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                        self.target = dir.display().to_string();
                     }
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new("支持拖放 · 也可以粘贴 GitHub 地址远程扫描")
-                            .size(11.0)
-                            .color(MUTED),
-                    );
-                });
-            });
-
-            ui.add_space(12.0);
-
-            // options + scan button card
-            card(ui, SURFACE, |ui| {
-                ui.horizontal(|ui| {
-                    let (rect, response) =
-                        ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::click());
-                    if response.clicked() {
-                        self.security_only = !self.security_only;
-                    }
-                    let painter = ui.painter();
-                    if self.security_only {
-                        painter.rect_filled(rect, 5.0, AMBER);
-                        painter.text(
-                            rect.center(),
-                            Align2::CENTER_CENTER,
-                            "✓",
-                            FontId::proportional(12.0),
-                            Color32::from_rgb(28, 20, 6),
-                        );
-                    } else {
-                        painter.rect_filled(rect, 5.0, SURFACE_IN);
-                        painter.rect_stroke(rect, 5.0, Stroke::new(1.0_f32, HAIRLINE));
-                    }
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new("只检查安全问题（推荐）")
-                            .size(13.0)
-                            .color(TEXT),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new("隐藏风格 / 规范类提示")
-                            .size(11.0)
-                            .color(MUTED),
-                    );
-                });
-                ui.add_space(14.0);
-                let scanning = matches!(self.phase, Phase::Scanning);
-                let can_scan = !self.target.trim().is_empty() && !scanning;
-                let text = if scanning {
-                    "扫描中…"
-                } else {
-                    "开始扫描"
-                };
-                if gold_button(ui, text, can_scan) {
-                    self.start_scan(ctx.clone());
                 }
             });
+            ui.add_space(7.0);
+            ui.label(
+                RichText::new("支持拖放 · 远程仓库粘贴 github:owner/repo 即可")
+                    .size(10.5)
+                    .color(p.muted),
+            );
 
-            ui.add_space(14.0);
+            ui.add_space(20.0);
+
+            // options row — quiet, no card
+            ui.horizontal(|ui| {
+                let (rect, response) =
+                    ui.allocate_exact_size(Vec2::new(18.0, 18.0), Sense::click());
+                if response.clicked() {
+                    self.security_only = !self.security_only;
+                }
+                let painter = ui.painter();
+                if self.security_only {
+                    gradient_rect(painter, rect, p.accent_hi, p.accent_deep);
+                    painter.text(
+                        rect.center(),
+                        Align2::CENTER_CENTER,
+                        "✓",
+                        FontId::proportional(11.0),
+                        p.on_accent,
+                    );
+                } else {
+                    painter.rect_filled(rect, 5.0, p.surface_in);
+                    painter.rect_stroke(rect, 5.0, Stroke::new(1.0_f32, p.hairline));
+                }
+                ui.add_space(9.0);
+                ui.label(
+                    RichText::new("只检查安全问题（推荐）")
+                        .size(13.0)
+                        .color(p.text),
+                );
+                ui.add_space(7.0);
+                ui.label(
+                    RichText::new("隐藏风格 / 规范类提示")
+                        .size(10.5)
+                        .color(p.muted),
+                );
+            });
+
+            ui.add_space(18.0);
+
+            let scanning = matches!(self.phase, Phase::Scanning);
+            let can_scan = !self.target.trim().is_empty() && !scanning;
+            let text = if scanning {
+                "扫描中…"
+            } else {
+                "开始扫描"
+            };
+            if gold_button(ui, &p, text, can_scan) {
+                self.start_scan(ctx.clone());
+            }
+
+            ui.add_space(28.0);
+            ui.horizontal(|ui| {
+                ui.add_space(22.0);
+                hairline(ui, &p);
+            });
+            ui.add_space(20.0);
 
             // ---- status / result ----
             match &mut self.phase {
                 Phase::Idle => {
-                    ui.add_space(24.0);
-                    card(ui, SURFACE_IN, |ui| {
-                        ui.horizontal(|ui| {
-                            let (rect, _) =
-                                ui.allocate_exact_size(Vec2::new(48.0, 48.0), Sense::hover());
-                            ui.painter().circle_filled(
-                                rect.center(),
-                                23.0,
-                                Color32::from_rgba_unmultiplied(245, 166, 35, 22),
+                    // Magazine block: serif display heading, left-aligned.
+                    ui.horizontal(|ui| {
+                        ui.add_space(2.0);
+                        let (rect, _) =
+                            ui.allocate_exact_size(Vec2::new(48.0, 48.0), Sense::hover());
+                        let painter = ui.painter();
+                        painter.circle_filled(
+                            rect.center(),
+                            23.0,
+                            Color32::from_rgba_premultiplied(217, 119, 6, 26),
+                        );
+                        painter.text(
+                            rect.center(),
+                            Align2::CENTER_CENTER,
+                            "⛨",
+                            FontId::proportional(22.0),
+                            p.accent,
+                        );
+                        ui.add_space(16.0);
+                        ui.vertical(|ui| {
+                            ui.label(
+                                RichText::new("装技能之前，先扫一下")
+                                    .text_style(TextStyle::Name("serif".into()))
+                                    .size(24.0)
+                                    .color(p.text),
                             );
-                            ui.painter().text(
-                                rect.center(),
-                                Align2::CENTER_CENTER,
-                                "⛨",
-                                FontId::proportional(22.0),
-                                AMBER,
+                            ui.add_space(8.0);
+                            ui.label(
+                                RichText::new("红绿灯告诉你这个技能能不能装")
+                                    .size(12.5)
+                                    .color(p.muted),
                             );
-                            ui.add_space(12.0);
-                            ui.vertical(|ui| {
-                                ui.label(
-                                    RichText::new("装技能之前，先扫一下").size(15.0).color(TEXT),
-                                );
-                                ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new("红绿灯告诉你这个技能能不能装")
-                                        .size(12.0)
-                                        .color(MUTED),
-                                );
-                            });
                         });
                     });
                 }
@@ -532,21 +671,21 @@ impl eframe::App for App {
                         ui.label(
                             RichText::new(format!("正在扫描 {} …", shorten(&self.target, 40)))
                                 .size(13.5)
-                                .color(TEXT),
+                                .color(p.text),
                         );
                     });
                 }
                 Phase::Failed(msg) => {
-                    card(ui, Color32::from_rgb(58, 26, 28), |ui| {
+                    card(ui, &p, p.surface, true, |ui| {
                         ui.label(
                             RichText::new(format!("扫描失败 · {msg}"))
                                 .size(13.5)
-                                .color(RED),
+                                .color(p.red),
                         );
                     });
                 }
                 Phase::Done(outcome) => {
-                    render_outcome(ui, outcome);
+                    render_outcome(ui, &p, outcome);
                 }
             }
         });
@@ -571,33 +710,35 @@ impl App {
     }
 }
 
-fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
+fn render_outcome(ui: &mut egui::Ui, p: &Palette, outcome: &mut Outcome) {
     let level = outcome.verdict.level;
     let (accent, headline) = match level {
-        VerdictLevel::Green => (GREEN, "没发现明显问题，可以安装"),
-        VerdictLevel::Yellow => (AMBER, "有可疑点，建议看看下方说明"),
-        VerdictLevel::Red => (RED, "发现密钥 / 注入语句，不建议安装"),
+        VerdictLevel::Green => (p.green, "没发现明显问题，可以安装"),
+        VerdictLevel::Yellow => (p.accent, "有可疑点，建议看看下方说明"),
+        VerdictLevel::Red => (p.red, "发现密钥 / 注入语句，不建议安装"),
     };
 
-    // verdict card: colored ring icon + headline + big score
-    card(ui, SURFACE, |ui| {
+    // verdict card with a left accent bar
+    let resp = card(ui, p, p.surface, true, |ui| {
         ui.horizontal(|ui| {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(36.0, 36.0), Sense::hover());
-            ui.painter().circle_filled(rect.center(), 15.0, accent);
-            ui.painter().circle_filled(rect.center(), 7.5, SURFACE);
-            ui.add_space(12.0);
+            ui.add_space(4.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new(headline).size(17.0).color(accent).strong());
-                ui.add_space(2.0);
+                ui.label(
+                    RichText::new(headline)
+                        .text_style(TextStyle::Name("serif".into()))
+                        .size(20.0)
+                        .color(accent),
+                );
+                ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(format!("{}", outcome.result.worst_score()))
-                            .size(26.0)
-                            .color(TEXT)
-                            .strong(),
+                            .text_style(TextStyle::Name("serif".into()))
+                            .size(30.0)
+                            .color(p.text),
                     );
-                    ui.label(RichText::new("/100").size(12.0).color(MUTED));
-                    ui.add_space(12.0);
+                    ui.label(RichText::new("/100").size(12.0).color(p.muted));
+                    ui.add_space(14.0);
                     ui.label(
                         RichText::new(format!(
                             "{} 个技能 · 等级 {}",
@@ -611,37 +752,43 @@ fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
                                 .join("/")
                         ))
                         .size(11.5)
-                        .color(MUTED),
+                        .color(p.muted),
                     );
                 });
             });
         });
     });
+    let r = resp.rect;
+    let bar = Rect::from_min_max(
+        pos2(r.left() + 0.5, r.top() + 8.0),
+        pos2(r.left() + 4.5, r.bottom() - 8.0),
+    );
+    ui.painter().rect_filled(bar, 2.0, accent);
 
-    ui.add_space(12.0);
+    ui.add_space(14.0);
 
-    // action row
+    // actions
     ui.horizontal(|ui| {
-        if ghost_button(ui, "打开报告") {
+        if ghost_button(ui, p, "打开报告") {
             crate::cli::open_in_browser(&outcome.report_path);
         }
         ui.add_space(6.0);
-        if ghost_button(ui, "信任此技能") {
+        if ghost_button(ui, p, "信任此技能") {
             outcome.trusted_note = Some(trust(outcome));
         }
         if let Some(note) = &outcome.trusted_note {
             ui.add_space(8.0);
-            ui.label(RichText::new(note).size(11.5).color(GREEN));
+            ui.label(RichText::new(note).size(11.0).color(p.green));
         }
     });
     ui.add_space(4.0);
     ui.label(
         RichText::new(outcome.report_path.display().to_string())
-            .size(10.5)
-            .color(MUTED),
+            .size(10.0)
+            .color(p.muted),
     );
 
-    ui.add_space(12.0);
+    ui.add_space(16.0);
 
     // findings
     egui::ScrollArea::vertical()
@@ -653,43 +800,38 @@ fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
                     continue;
                 }
                 any = true;
-                ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(&skill.skill_name)
-                            .size(14.0)
-                            .color(TEXT)
-                            .strong(),
-                    );
+                    ui.label(RichText::new(&skill.skill_name).size(13.5).color(p.text));
                     if skill.kind == SkillKind::Standalone {
-                        ui.label(RichText::new("独立技能").size(10.5).color(MUTED));
+                        ui.label(RichText::new("独立技能").size(10.5).color(p.muted));
                     }
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(format!("{}/100", skill.score))
-                            .size(11.5)
-                            .color(MUTED),
+                            .size(11.0)
+                            .color(p.muted),
                     );
                 });
                 ui.add_space(8.0);
                 for f in &skill.findings {
                     let dot = match f.severity {
-                        Severity::Critical | Severity::High => RED,
-                        Severity::Medium => AMBER,
-                        _ => MUTED,
+                        Severity::Critical | Severity::High => p.red,
+                        Severity::Medium => p.accent,
+                        _ => p.muted,
                     };
-                    card(ui, SURFACE_IN, |ui| {
+                    card(ui, p, p.surface_in, false, |ui| {
+                        ui.set_min_width(ui.available_width());
                         ui.horizontal_top(|ui| {
                             let (rect, _) =
                                 ui.allocate_exact_size(Vec2::new(8.0, 8.0), Sense::hover());
                             ui.painter().circle_filled(rect.center(), 3.5, dot);
-                            ui.add_space(6.0);
+                            ui.add_space(7.0);
                             ui.vertical(|ui| {
                                 let plain = crate::plain::explain(&f.rule_id, f.category);
                                 let avail = ui.available_width().max(120.0);
                                 let max_cells = ((avail / 24.0) * 2.0).max(12.0) as usize;
                                 for line_text in wrap_cells(plain, max_cells) {
-                                    ui.label(RichText::new(line_text).size(12.5).color(TEXT));
+                                    ui.label(RichText::new(line_text).size(12.5).color(p.text));
                                 }
                                 ui.add_space(3.0);
                                 ui.label(
@@ -699,26 +841,24 @@ fn render_outcome(ui: &mut egui::Ui, outcome: &mut Outcome) {
                                         f.file,
                                         f.line.map(|n| format!(":{n}")).unwrap_or_default()
                                     ))
-                                    .size(10.5)
-                                    .color(MUTED),
+                                    .size(10.0)
+                                    .color(p.muted),
                                 );
                             });
                         });
                     });
-                    ui.add_space(6.0);
+                    ui.add_space(7.0);
                 }
                 ui.add_space(6.0);
             }
             if !any {
-                ui.vertical_centered(|ui| {
-                    ui.add_space(18.0);
-                    ui.label(
-                        RichText::new("没有发现值得注意的问题")
-                            .size(13.0)
-                            .color(GREEN),
-                    );
-                    ui.add_space(18.0);
-                });
+                ui.add_space(14.0);
+                ui.label(
+                    RichText::new("没有发现值得注意的问题")
+                        .size(12.5)
+                        .color(p.green),
+                );
+                ui.add_space(14.0);
             }
         });
 }
@@ -759,8 +899,7 @@ fn trust(outcome: &Outcome) -> String {
     }
 }
 
-/// Manual CJK-aware wrapping: the Label::wrap path is unreliable inside
-/// horizontal layouts on egui 0.27, so we break lines ourselves.
+/// Manual CJK-aware wrapping (Label::wrap is unreliable in tight layouts).
 fn wrap_cells(s: &str, max_cells: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut cur = String::new();

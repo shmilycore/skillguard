@@ -88,7 +88,8 @@ single self-contained executable per platform.
    ```
 
 Or just **double-click `skillguard.exe`** (Windows / macOS / Linux): a native
-app window opens — drop in a folder or file (or paste a `github:owner/repo`
+app window opens — warm-paper magazine design with light and dark themes,
+embedded Noto fonts; drop in a folder or file (or paste a `github:owner/repo`
 address), hit scan, and get the traffic-light verdict card with a friendly
 HTML report. No terminal involved.
 
@@ -361,6 +362,8 @@ skillguard/
 [MIT](LICENSE). Unaffiliated with Anthropic, OpenAI, or any agent vendor. "Agent Skills" and "SKILL.md" refer to the open community format.
 
 ## Acknowledgements
+
+- GUI fonts: [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) & [Noto Serif SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC) — SIL OFL 1.1, embedded as GB2312 subsets.
 
 - The open Agent Skills / `SKILL.md` specification and its many implementations.
 - The 2026 research on credential leakage in LLM agent skills, which motivated the cross-modal checks.

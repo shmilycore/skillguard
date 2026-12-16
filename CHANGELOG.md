@@ -10,16 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Double-click now opens a native GUI window** (Windows / macOS / Linux —
-  one egui code path, no terminal involved). Brand-styled dark window with
-  the shield wordmark: drag in a folder/file or paste `github:owner/repo`,
-  a security-only toggle (on by default), scan on a background thread, then
-  a navy/amber visual system (gradient shield badge, version pill, rounded
-  cards with hairline borders, gold gradient primary button) and
-  a traffic-light verdict card with score/grade, plain-language findings,
-  one-click "open HTML report" and "trust this skill". Release builds are
-  windowed-subsystem on Windows (no console flash); CLI commands keep their
-  terminal behaviour via `AttachConsole`. Chinese text renders from system
-  fonts; the window carries the app icon.
+  one egui code path, no terminal involved): drag in a folder/file or paste
+  `github:owner/repo`, a security-only toggle (on by default), scan on a
+  background thread, then a traffic-light verdict card with score/grade,
+  plain-language findings, one-click "open HTML report" and "trust this
+  skill". Release builds are windowed-subsystem on Windows (no console
+  flash); CLI commands keep their terminal behaviour via `AttachConsole`.
+- **Warm-paper magazine redesign with light/dark themes.** Light mode is
+  the default: paper-white background, hairline borders, serif display
+  headings (embedded Noto Serif SC subset), restrained deep-amber accents,
+  soft card shadows; dark mode is the warm-black counterpart, switchable
+  in the header. All fonts embedded as GB2312-level subsets (Noto Sans SC
+  for UI + Noto Serif SC for display, ~3.2 MB, SIL OFL 1.1) with system
+  CJK fonts as a fallback for rare glyphs — consistent typography on every
+  machine, no system-font lottery.
 
 ## [2.2.0-beta.1] - 2026-12-15 (pre-release)
 
