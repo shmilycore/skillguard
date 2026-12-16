@@ -61,21 +61,23 @@
 
    | 平台 | 文件 |
    |------|------|
-   | Windows x64 | `skillguard-x86_64-windows.exe` |
-   | Linux x64 / ARM64 | `skillguard-x86_64-linux` / `skillguard-aarch64-linux` |
-   | macOS Intel / Apple 芯片 | `skillguard-x86_64-macos` / `skillguard-aarch64-macos` |
+   | Windows x64 | `skillguard-2.2.0-beta.2-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-2.2.0-beta.2-x86_64-linux` / `skillguard-2.2.0-beta.2-aarch64-linux` |
+   | macOS Intel / Apple 芯片 | `skillguard-2.2.0-beta.2-x86_64-macos` / `skillguard-2.2.0-beta.2-aarch64-macos` |
+
+   包名统一带版本号（如 `skillguard-2.2.0.0-…`），按需把版本号换成你要的版本。
 
 2. 直接运行：
 
    ```powershell
    # Windows（PowerShell）—— 下载并扫描，一步到位
-   iwr https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-windows.exe -OutFile skillguard.exe
+   iwr https://github.com/shmilycore/skillguard/releases/download/v2.2.0-beta.2/skillguard-2.2.0-beta.2-x86_64-windows.exe -OutFile skillguard.exe
    .\skillguard.exe scan path\to\skill
    ```
 
    ```bash
    # Linux / macOS
-   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-linux
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.2.0-beta.2/skillguard-2.2.0-beta.2-x86_64-linux
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```

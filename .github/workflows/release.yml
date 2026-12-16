@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    name: ${{ matrix.asset }}
+    name: ${{ matrix.asset }} (versioned)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -29,20 +29,20 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            asset: skillguard-x86_64-windows.exe
+            asset: x86_64-windows.exe
             crt_static: "1"
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
-            asset: skillguard-x86_64-linux
+            asset: x86_64-linux
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            asset: skillguard-aarch64-linux
+            asset: aarch64-linux
           - os: macos-latest
             target: x86_64-apple-darwin
-            asset: skillguard-x86_64-macos
+            asset: x86_64-macos
           - os: macos-latest
             target: aarch64-apple-darwin
-            asset: skillguard-aarch64-macos
+            asset: aarch64-macos
 
     steps:
       - name: Checkout
@@ -66,11 +66,14 @@ jobs:
       - name: Stage asset + checksum
         shell: bash
         run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          VERSION="${TAG#v}"
+          ASSET="skillguard-${VERSION}-${{ matrix.asset }}"
           bin="target/${{ matrix.target }}/release/skillguard"
           [ -f "$bin.exe" ] && bin="$bin.exe"
-          cp "$bin" "${{ matrix.asset }}"
-          sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256" 2>/dev/null \
-            || shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+          cp "$bin" "$ASSET"
+          sha256sum "$ASSET" > "$ASSET.sha256" 2>/dev/null \
+            || shasum -a 256 "$ASSET" > "$ASSET.sha256"
 
       - name: Upload to release
         env:
@@ -78,7 +81,9 @@ jobs:
         shell: bash
         run: |
           TAG="${{ github.event.release.tag_name || inputs.tag }}"
-          gh release upload "$TAG" "${{ matrix.asset }}" "${{ matrix.asset }}.sha256" --clobber \
+          VERSION="${TAG#v}"
+          ASSET="skillguard-${VERSION}-${{ matrix.asset }}"
+          gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber \
             --repo "$GITHUB_REPOSITORY"
 
   # Smoke-test the exact Linux binary end users will download.
@@ -92,7 +97,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ github.event.release.tag_name || inputs.tag }}"
-          gh release download "$TAG" --pattern "skillguard-x86_64-linux*" --dir ./dl --repo "$GITHUB_REPOSITORY"
-          chmod +x ./dl/skillguard-x86_64-linux
-          ./dl/skillguard-x86_64-linux version
-          (cd ./dl && sha256sum -c skillguard-x86_64-linux.sha256)
+          VERSION="${TAG#v}"
+          gh release download "$TAG" --pattern "skillguard-${VERSION}-x86_64-linux*" --dir ./dl --repo "$GITHUB_REPOSITORY"
+          chmod +x "./dl/skillguard-${VERSION}-x86_64-linux"
+          "./dl/skillguard-${VERSION}-x86_64-linux" version
+          (cd ./dl && sha256sum -c "skillguard-${VERSION}-x86_64-linux.sha256")

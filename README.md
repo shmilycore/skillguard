@@ -68,21 +68,24 @@ single self-contained executable per platform.
 
    | Platform | Asset |
    |----------|-------|
-   | Windows x64 | `skillguard-x86_64-windows.exe` |
-   | Linux x64 / ARM64 | `skillguard-x86_64-linux` / `skillguard-aarch64-linux` |
-   | macOS Intel / Apple Silicon | `skillguard-x86_64-macos` / `skillguard-aarch64-macos` |
+   | Windows x64 | `skillguard-2.2.0-beta.2-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-2.2.0-beta.2-x86_64-linux` / `skillguard-2.2.0-beta.2-aarch64-linux` |
+   | macOS Intel / Apple Silicon | `skillguard-2.2.0-beta.2-x86_64-macos` / `skillguard-2.2.0-beta.2-aarch64-macos` |
+
+   Package names always embed the version (e.g. `skillguard-2.2.0.0-…`);
+   replace the version with the release you want.
 
 2. Run it. One-liners:
 
    ```powershell
    # Windows (PowerShell) — download and scan in one go
-   iwr https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-windows.exe -OutFile skillguard.exe
+   iwr https://github.com/shmilycore/skillguard/releases/download/v2.2.0-beta.2/skillguard-2.2.0-beta.2-x86_64-windows.exe -OutFile skillguard.exe
    .\skillguard.exe scan path\to\skill
    ```
 
    ```bash
    # Linux / macOS
-   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/latest/download/skillguard-x86_64-linux
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.2.0-beta.2/skillguard-2.2.0-beta.2-x86_64-linux
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```

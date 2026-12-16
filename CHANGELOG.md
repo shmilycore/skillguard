@@ -5,7 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+**Versioning policy (from the 2.2.0.0 stable release onward):** releases use
+a four-segment form `2.2.0.x`. Routine updates bump only the last segment
+(`2.2.0.0` → `2.2.0.1` → …). The first three segments change only when the
+maintainer explicitly says so. Every release asset (binary package) carries
+the version in its file name, e.g. `skillguard-2.2.0-beta.2-x86_64-windows.exe`;
+historical releases were renamed retroactively.
+
+## [2.2.0-beta.2] - 2026-12-16 (pre-release)
 
 ### Changed
 
@@ -220,6 +227,7 @@ Beta aimed at individual users — this tag is published as a GitHub
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
+[2.2.0-beta.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.2
 [2.2.0-beta.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.1
 [2.1.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.2
 [2.1.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.1
