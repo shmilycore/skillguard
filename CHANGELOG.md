@@ -5,14 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Versioning policy:** every version number is decided by the maintainer
-before release. Beta releases use the form `0.0.0.x` — only the fourth
-segment increments, the other segments follow the target stable release.
-Stable releases use `x.x.x.0` (fourth segment always 0). The first two
-segments change only on the maintainer's explicit instruction. Every
-release asset (binary package) carries the version in its file name, e.g.
-`skillguard-2.2.0-beta.2-x86_64-windows.exe`; historical releases were
-renamed retroactively.
+Every release asset (binary package) carries the version in its file
+name, e.g. `skillguard-2.2.0-beta.2-x86_64-windows.exe`; historical
+releases were renamed retroactively.
 
 ## [2.2.0-beta.2] - 2026-12-16 (pre-release)
 
