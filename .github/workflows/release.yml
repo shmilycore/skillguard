@@ -23,6 +23,11 @@ jobs:
   build:
     name: ${{ matrix.asset }} (versioned)
     runs-on: ${{ matrix.os }}
+    # Same-OS jobs queue instead of racing (macOS runners have a low
+    # concurrency quota; racing jobs show up as 'Cancelled' in the UI).
+    concurrency:
+      group: release-build-${{ github.run_id }}-${{ matrix.os }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:

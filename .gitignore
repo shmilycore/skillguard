@@ -54,3 +54,4 @@ Thumbs.db
 /target
 assets/_*.png
 skillguard-report.html
+tmp-verify/
