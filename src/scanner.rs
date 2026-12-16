@@ -331,7 +331,7 @@ fn collect_standalone(dir: &Path, packages: &HashSet<PathBuf>, out: &mut Vec<Pat
             if !SKIP_DIRS.contains(&name.as_str()) && !name.starts_with('.') && !is_symlink(&path) {
                 collect_standalone(&path, packages, out);
             }
-        } else if is_standalone_candidate(&path) && !is_self(&path) {
+        } else if is_standalone_candidate(&path) && !is_self(&path) && !is_symlink(&path) {
             out.push(path);
         }
     }
@@ -503,7 +503,9 @@ fn scan_skill(
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
 
-    let skill_md_src = if skill_md.is_file() {
+    // A symlinked SKILL.md is never followed: it can point at a local
+    // secret outside the repo. Treated as missing instead.
+    let skill_md_src = if skill_md.is_file() && !is_symlink(&skill_md) {
         let canonical_md = canonical(&skill_md);
         let src_owned: SourceFile = match rel_map.get(&canonical_md) {
             Some(s) => (*s).clone(),
@@ -813,6 +815,12 @@ fn collect_walk(
         if excluded(&rel, exclude_set) {
             continue;
         }
+        // Never follow file symlinks: a hostile repo can point one at
+        // ~/.ssh/id_rsa (or any local secret) and exfiltrate it through the
+        // report. Real skill content is regular files only.
+        if is_symlink(&path) {
+            continue;
+        }
         let suffix = {
             let name = fname.clone();
             match name.rfind('.') {
@@ -820,7 +828,7 @@ fn collect_walk(
                 _ => String::new(),
             }
         };
-        let meta = match fs::metadata(&path) {
+        let meta = match fs::symlink_metadata(&path) {
             Ok(m) => m,
             Err(_) => continue,
         };

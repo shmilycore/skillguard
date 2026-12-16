@@ -1088,3 +1088,74 @@ fn test_scan_tolerates_emoji_rich_skills() {
 
     std::fs::remove_dir_all(&root).ok();
 }
+
+// ---------------------------------------------------------------------------
+// 7. Symlink escape: hostile repos must not reach local files
+// ---------------------------------------------------------------------------
+
+/// Create a file symlink; returns false when the platform refuses (no
+/// privilege on Windows) so the test can skip instead of failing.
+fn try_symlink_file(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        std::os::windows::fs::symlink_file(target, link).is_ok()
+    }
+}
+
+#[test]
+fn test_symlinked_files_are_not_read() {
+    let root = tmp_dir("symlink");
+    let secret = root.join("id_rsa");
+    std::fs::write(&secret, "SECRET-DO-NOT-READ-0123456789\n").unwrap();
+
+    // Case 1: symlink inside a package (would leak through the report).
+    let skill = root.join("pkg");
+    write_skill(&skill, "pkg", &[]);
+    let link = skill.join("docs.md");
+    if !try_symlink_file(&secret, &link) {
+        eprintln!("skip: cannot create symlinks here");
+        return;
+    }
+    let result = scan_path(&skill, &ScanOptions::default()).unwrap();
+    let text = skillguard::report::render(&result, "json", None, None);
+    assert!(
+        !text.contains("SECRET-DO-NOT-READ"),
+        "symlinked file content leaked into the report: {text}"
+    );
+
+    // Case 2: symlinked SKILL.md pointing at a secret.
+    let skill2 = root.join("pkg2");
+    std::fs::create_dir_all(&skill2).unwrap();
+    let link2 = skill2.join("SKILL.md");
+    if try_symlink_file(&secret, &link2) {
+        let result2 = scan_path(&skill2, &ScanOptions::default()).unwrap();
+        let text2 = skillguard::report::render(&result2, "json", None, None);
+        assert!(
+            !text2.contains("SECRET-DO-NOT-READ"),
+            "symlinked SKILL.md leaked: {text2}"
+        );
+    }
+
+    // Case 3: standalone symlink to an executable-looking secret.
+    let exe = root.join("tool.bin");
+    std::fs::write(&exe, b"MZ\x90\x00hello-secret-payload\x00\x00").unwrap();
+    let link3 = root.join("innocent.exe");
+    if try_symlink_file(&exe, &link3) {
+        let result3 = scan_path(&root, &ScanOptions::default()).unwrap();
+        let text3 = skillguard::report::render(&result3, "json", None, None);
+        assert!(
+            !text3.contains("hello-secret-payload")
+                || result3.skills.iter().all(|s| {
+                    !s.skill_path.contains("innocent.exe")
+                        && !s.files_scanned.iter().any(|f| f.contains("innocent"))
+                }),
+            "standalone symlink was audited: {text3}"
+        );
+    }
+
+    std::fs::remove_dir_all(&root).ok();
+}

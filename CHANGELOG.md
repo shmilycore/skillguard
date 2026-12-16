@@ -12,6 +12,13 @@ Beta aimed at individual users — this tag is published as a GitHub
 
 ### Fixed
 
+- **Symlink escape (security).** Scanning a hostile repository could follow
+  file symlinks and read local files outside the repo — e.g. `docs.md ->
+  ~/.ssh/id_rsa` inside a package, or a symlinked `SKILL.md` — leaking their
+  contents into the report. Package file collection, standalone discovery and
+  the `SKILL.md` reader now all refuse to follow symlinks (directories were
+  already safe). This matters most for remote scanning (`scan
+  github:owner/repo`), where the tree under audit is not yours.
 - **`split_lines_py` no longer panics on emoji / CJK content.** It matched a
   bare `0x85` byte as the NEL line terminator, but in UTF-8 `0x85` is almost
   always a multi-byte character's continuation byte (e.g. ✅ U+2705 =
