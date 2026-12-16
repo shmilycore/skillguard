@@ -11,7 +11,10 @@ fn main() {
 
     // Double-click launch: no arguments and both std streams are consoles.
     // Route to the interactive scanner instead of flashing help and exiting.
-    let double_click = args.is_empty() && std::io::stdin().is_terminal() && stdout.is_terminal();
+    // The SKILLGUARD_SCAN_DIR test hook also forces the interactive path.
+    let hook = std::env::var("SKILLGUARD_SCAN_DIR").is_ok();
+    let double_click =
+        args.is_empty() && (hook || (std::io::stdin().is_terminal() && stdout.is_terminal()));
 
     let code = if double_click {
         skillguard::cli::run_interactive(&mut out, &mut err)

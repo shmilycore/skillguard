@@ -15,6 +15,11 @@ encoding_rs = "0.8"
 regex = "1"
 toml = "0.8"
 
+# Windows only: enable ANSI escape processing in conhost (SetConsoleMode).
+# Links the system's own kernel32 — nothing to install at runtime.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Console"] }
+
 [[bin]]
 name = "skillguard"
 path = "src/main.rs"

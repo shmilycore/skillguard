@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Redesigned double-click terminal UI** (all platforms — Windows conhost /
+  Terminal, macOS Terminal/iTerm, Linux terminals render the same code path):
+  branded banner with the shield wordmark, a rounded prompt card (drop in a
+  folder or file, paste `github:owner/repo`, Enter = current directory),
+  a spinner beside the scan, and a traffic-light verdict card with the score
+  and grade. ANSI colours get virtual-terminal processing enabled on Windows.
+  Automation hooks (`SKILLGUARD_SCAN_DIR` / `SKILLGUARD_NO_OPEN` /
+  `SKILLGUARD_NO_WAIT`) keep a plain-text path for tests.
+
 ## [2.2.0-beta.1] - 2026-12-15 (pre-release)
 
 Beta aimed at individual users — this tag is published as a GitHub

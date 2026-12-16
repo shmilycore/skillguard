@@ -80,7 +80,7 @@
    ./skillguard scan path/to/skill
    ```
 
-或者直接**双击 `skillguard.exe`**（Windows）：拖入文件夹，自动扫描并在浏览器里打开易读的 HTML 报告——不需要命令行。
+或者直接**双击 `skillguard.exe`**（Windows / macOS / Linux）：终端交互界面引导操作——拖入文件夹或技能文件（或粘贴 `github:owner/repo` 地址），看着进度转圈，红绿灯判定卡片 + 浏览器自动打开易读的 HTML 报告。
 
 <details>
 <summary>Windows 弹出 SmartScreen 警告？</summary>

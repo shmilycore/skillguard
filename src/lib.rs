@@ -14,6 +14,7 @@ pub mod report;
 pub mod rules;
 pub mod scanner;
 pub mod trust;
+pub mod tui;
 
 /// Package version (kept in sync with Cargo.toml).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
