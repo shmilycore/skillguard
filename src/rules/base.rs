@@ -97,7 +97,12 @@ pub struct Hit {
 }
 
 /// Split text the way `str.splitlines()` does in Python (also splits on
-/// `\x0b`, `\x0c`, `\x1c`-`\x1e`, `\x85`, U+2028/9).
+/// `\x0b`, `\x0c`, `\x1c`-`\x1e`, U+0085, U+2028/9).
+///
+/// Line terminators are matched as **UTF-8 byte sequences**, never as bare
+/// bytes >= 0x80: U+0085 (NEL) is `C2 85`, and a raw `0x85` byte is almost
+/// always a multi-byte character's continuation (e.g. ✅ U+2705 = `E2 9C 85`)
+/// — slicing there would panic on a non-char-boundary.
 pub fn split_lines_py(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut start = 0usize;
@@ -112,14 +117,7 @@ pub fn split_lines_py(text: &str) -> Vec<&str> {
             } else {
                 1
             }
-        } else if b == b'\n'
-            || b == 0x0b
-            || b == 0x0c
-            || b == 0x1c
-            || b == 0x1d
-            || b == 0x1e
-            || b == 0x85
-        {
+        } else if b == b'\n' || b == 0x0b || b == 0x0c || b == 0x1c || b == 0x1d || b == 0x1e {
             1
         } else {
             0
@@ -127,6 +125,13 @@ pub fn split_lines_py(text: &str) -> Vec<&str> {
         if sep_len > 0 {
             lines.push(&text[start..i]);
             i += sep_len;
+            start = i;
+            continue;
+        }
+        // U+0085 NEL (UTF-8: C2 85).
+        if b == 0xC2 && i + 1 < len && bytes[i + 1] == 0x85 {
+            lines.push(&text[start..i]);
+            i += 2;
             start = i;
             continue;
         }

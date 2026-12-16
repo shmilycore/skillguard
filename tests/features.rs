@@ -1031,3 +1031,60 @@ fn test_remote_target_parsing() {
     assert!(code == 2 || code == 1, "unexpected exit: {code}");
     assert!(!err.is_empty() || code == 1);
 }
+
+// ---------------------------------------------------------------------------
+// 6. UTF-8 line splitting (regression: bare 0x85 is a continuation byte)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_split_lines_keeps_multibyte_chars_intact() {
+    use skillguard::rules::base::split_lines_py;
+
+    // ✅ U+2705 = E2 9C 85: its last byte is 0x85 and must NOT split the line.
+    let lines = split_lines_py("status ok ✅\nsecond line");
+    assert_eq!(lines, vec!["status ok ✅", "second line"]);
+
+    // Emoji at line start / alone / repeated.
+    let lines = split_lines_py("✅\n⚠️ done ✅✅");
+    assert_eq!(lines, vec!["✅", "⚠️ done ✅✅"]);
+
+    // Real U+0085 (NEL, UTF-8 C2 85) still separates lines — Python parity.
+    let lines = split_lines_py("a\u{85}b");
+    assert_eq!(lines, vec!["a", "b"]);
+
+    // Mixed: emoji that CONTAINS 0x85 around a real NEL.
+    let lines = split_lines_py("x ✅\u{85}y ✅");
+    assert_eq!(lines, vec!["x ✅", "y ✅"]);
+
+    // CJK + emoji sanity: every slice is a valid &str (no panic by construction).
+    let text = "检查完成 ✅ 🟢 🔴 中文行\n末行";
+    let lines = split_lines_py(text);
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].contains('✅'));
+}
+
+#[test]
+fn test_scan_tolerates_emoji_rich_skills() {
+    // Regression for the panic on real-world skills (README with ✅):
+    // "end byte index N is not a char boundary".
+    let root = tmp_dir("emoji");
+    let skill = root.join("my-skill");
+    write_skill(&skill, "my-skill", &[]);
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: my-skill\ndescription: >-\n  This description is long enough to pass the quality gate checks\n  and matches the directory name for a clean score.\n---\n# my-skill\n\nUse the **Read** tool to inspect the files.\n\n## Status\n\n- ✅ checks passed\n- 🟢 safe · 🔴 risky · 🟡 review\n- 🚀 deploy ✅\n",
+    )
+    .unwrap();
+    std::fs::write(
+        skill.join("README.md"),
+        "# demo ✅\n\nInstall: `pip install x` ✅\n\n| ok ✅ | done ✅ |\n",
+    )
+    .unwrap();
+
+    let result = scan_path(&root, &ScanOptions::default());
+    assert!(result.is_ok(), "emoji skill must not panic: {result:?}");
+    let text = skillguard::report::render(&result.unwrap(), "text", Some(false), None);
+    assert!(text.contains("my-skill"), "report should render: {text}");
+
+    std::fs::remove_dir_all(&root).ok();
+}

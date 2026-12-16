@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Beta aimed at individual users — this tag is published as a GitHub
 **pre-release** and does not move the `latest` download links.
 
+### Fixed
+
+- **`split_lines_py` no longer panics on emoji / CJK content.** It matched a
+  bare `0x85` byte as the NEL line terminator, but in UTF-8 `0x85` is almost
+  always a multi-byte character's continuation byte (e.g. ✅ U+2705 =
+  `E2 9C 85`) — slicing there crashed with "byte index N is not a char
+  boundary". U+0085 is now matched as its real two-byte form `C2 85`, like
+  U+2028/9. Any README or script containing ✅ used to be enough to crash a
+  scan (`skillguard scan github:anthropics/skills` was a real casualty).
+
 ### Added
 
 - **Remote repository scanning.** `skillguard scan github:owner/repo` or
