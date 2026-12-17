@@ -1,0 +1,37 @@
+name: Retry cancelled jobs
+
+# macOS arm64 runner capacity is tight: jobs can sit in queue and get
+# cancelled after ~15 minutes ("not acquired by Runner of type hosted").
+# This sweep re-runs the failed/cancelled jobs of recent CI and Release
+# runs so nobody has to click "Re-run jobs" by hand.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run failed jobs (macOS capacity cancellations)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --status failure --limit 15 \
+            --json databaseId,workflowName,attempt \
+            --jq '.[] | select((.workflowName | test("CI|Release"; "i")) and (.workflowName | test("Retry") | not)) | "\(.databaseId) \(.attempt)"' \
+            | while read -r id attempt; do
+                if [ "$attempt" -ge 3 ]; then
+                  echo "skip $id (attempt $attempt)"
+                  continue
+                fi
+                if gh run rerun "$id" --failed --repo "$GITHUB_REPOSITORY"; then
+                  echo "rerun $id (attempt $attempt)"
+                fi
+                sleep 2
+              done
