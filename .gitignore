@@ -58,3 +58,6 @@ tmp-verify/
 
 tmp-m-*/
 tmp-migrate*/
+
+# private agent handover doc — never publish
+AGENTS.md
