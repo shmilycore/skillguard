@@ -6,12 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.0.html).
 
 Every release asset (binary package) carries the version in its file
-name, e.g. `skillguard-2.0.2.2.Beta-x86_64-windows.exe`; historical
+name, e.g. `skillguard-2.0.20.2.Beta-x86_64-windows.exe`; historical
 releases were renamed retroactively.
 
 > 中文版见 **[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)**.
 
-## [2.0.2.2.Beta] - 2026-12-16 (pre-release)
+## [2.0.20.2.Beta] - 2026-12-16 (pre-release)
 
 ### Changed
 
@@ -31,7 +31,7 @@ releases were renamed retroactively.
   CJK fonts as a fallback for rare glyphs — consistent typography on every
   machine, no system-font lottery.
 
-## [2.0.2.1.Beta] - 2026-12-15 (pre-release)
+## [2.0.20.1.Beta] - 2026-12-15 (pre-release)
 
 Beta aimed at individual users — this tag is published as a GitHub
 **pre-release** and does not move the `latest` download links.
@@ -226,8 +226,8 @@ Beta aimed at individual users — this tag is published as a GitHub
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
-[2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
-[2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
+[2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
+[2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta
 [2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0
 [2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
 [2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0

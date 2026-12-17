@@ -6,18 +6,18 @@
 并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 每个发布包（二进制资产）的文件名都带版本号，
-例如 `skillguard-2.0.2.2.Beta-x86_64-windows.exe`；历史发布已回溯改名。
+例如 `skillguard-2.0.20.2.Beta-x86_64-windows.exe`；历史发布已回溯改名。
 
 > English version: **[CHANGELOG.md](CHANGELOG.md)**
 
-## [2.0.2.2.Beta] - 2026-12-16（预发布）
+## [2.0.20.2.Beta] - 2026-12-16（预发布）
 
 ### 变更
 
 - **双击现在打开原生 GUI 窗口**（Windows / macOS / Linux ——同一套 egui 代码，不经过终端）：拖入文件夹/文件或粘贴 `github:owner/repo`、"只查安全"开关（默认开启）、后台线程扫描，然后是红绿灯判定卡片（评分 + 等级）、白话问题解释、一键"打开 HTML 报告"和"信任此技能"。Windows 发布版为窗口子系统（无黑框控制台闪现）；CLI 命令通过 `AttachConsole` 保持终端行为。
 - **暖纸杂志风重设计，支持浅色/深色主题。** 浅色模式为默认：纸白背景、发丝级边框、衬线显示标题（内置 Noto Serif SC 子集）、克制的深琥珀点缀、柔和卡片阴影；深色模式为暖黑对应版本，可在页眉切换。所有字体以 GB2312 一级子集嵌入（UI 用 Noto Sans SC + 标题用 Noto Serif SC，约 3.2 MB，SIL OFL 1.1），系统中日韩字体仅作生僻字兜底——每台机器排版一致，不再"字体抽奖"。
 
-## [2.0.2.1.Beta] - 2026-12-15（预发布）
+## [2.0.20.1.Beta] - 2026-12-15（预发布）
 
 面向个人用户的 beta——该标签以 GitHub **pre-release** 发布，不影响 `latest` 下载链接。
 
@@ -111,8 +111,8 @@
 - 占位符感知的凭据检测与测试路径降级，减少误报。
 - 67 个单元测试覆盖解析器、各规则族、评分、渲染和 CLI。
 
-[2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
-[2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
+[2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
+[2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta
 [2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0
 [2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
 [2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0

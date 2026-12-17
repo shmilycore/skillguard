@@ -68,9 +68,9 @@ single self-contained executable per platform.
 
    | Platform | Asset |
    |----------|-------|
-   | Windows x64 | `skillguard-2.0.2.2.Beta-x86_64-windows.exe` |
-   | Linux x64 / ARM64 | `skillguard-2.0.2.2.Beta-x86_64-linux` / `skillguard-2.0.2.2.Beta-aarch64-linux` |
-   | macOS Intel / Apple Silicon | `skillguard-2.0.2.2.Beta-x86_64-macos` / `skillguard-2.0.2.2.Beta-aarch64-macos` |
+   | Windows x64 | `skillguard-2.0.20.2.Beta-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-2.0.20.2.Beta-x86_64-linux` / `skillguard-2.0.20.2.Beta-aarch64-linux` |
+   | macOS Intel / Apple Silicon | `skillguard-2.0.20.2.Beta-x86_64-macos` / `skillguard-2.0.20.2.Beta-aarch64-macos` |
 
    Package names always embed the version (e.g. `skillguard-2.0.2.0-…`);
    replace the version with the release you want.
@@ -79,13 +79,13 @@ single self-contained executable per platform.
 
    ```powershell
    # Windows (PowerShell) — download and scan in one go
-   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.2.2.Beta/skillguard-2.0.2.2.Beta-x86_64-windows.exe -OutFile skillguard.exe
+   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-windows.exe -OutFile skillguard.exe
    .\skillguard.exe scan path\to\skill
    ```
 
    ```bash
    # Linux / macOS
-   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.2.2.Beta/skillguard-2.0.2.2.Beta-x86_64-linux
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-linux
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```
@@ -182,7 +182,7 @@ CRITICAL SEC001  hard-coded AWS access key id …
 ### Sample output
 
 ```
-skillguard 2.0.2.1.Beta  —  agent skill audit
+skillguard 2.0.20.1.Beta  —  agent skill audit
 target: ./tests/fixtures
 
 🔴 发现密钥/注入语句/危险命令，不建议安装
