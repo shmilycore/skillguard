@@ -23,8 +23,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run list --repo "$GITHUB_REPOSITORY" --status failure --limit 15 \
-            --json databaseId,workflowName,attempt \
-            --jq '.[] | select((.workflowName | test("CI|Release"; "i")) and (.workflowName | test("Retry") | not)) | "\(.databaseId) \(.attempt)"' \
+            --json databaseId,workflowName,attempt,event \
+            --jq '.[] | select((.workflowName | test("CI|Release"; "i")) and (.workflowName | test("Retry") | not) and (.event != "release")) | "\(.databaseId) \(.attempt)"' \
             | while read -r id attempt; do
                 if [ "$attempt" -ge 3 ]; then
                   echo "skip $id (attempt $attempt)"
