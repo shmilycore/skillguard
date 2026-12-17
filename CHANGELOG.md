@@ -3,15 +3,15 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.0.html).
 
 Every release asset (binary package) carries the version in its file
-name, e.g. `skillguard-2.2.0-beta.2-x86_64-windows.exe`; historical
+name, e.g. `skillguard-2.0.2.2.Beta-x86_64-windows.exe`; historical
 releases were renamed retroactively.
 
 > 中文版见 **[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)**.
 
-## [2.2.0-beta.2] - 2026-12-16 (pre-release)
+## [2.0.2.2.Beta] - 2026-12-16 (pre-release)
 
 ### Changed
 
@@ -31,7 +31,7 @@ releases were renamed retroactively.
   CJK fonts as a fallback for rare glyphs — consistent typography on every
   machine, no system-font lottery.
 
-## [2.2.0-beta.1] - 2026-12-15 (pre-release)
+## [2.0.2.1.Beta] - 2026-12-15 (pre-release)
 
 Beta aimed at individual users — this tag is published as a GitHub
 **pre-release** and does not move the `latest` download links.
@@ -78,7 +78,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   supply-chain tripwire for personal installs. Store lives in
   `~/.skillguard/trust.json` (override with `SKILLGUARD_TRUST_STORE`).
 
-## [2.1.0] - 2026-12-13
+## [2.1.0.0] - 2026-12-13
 
 ### Fixed
 
@@ -131,7 +131,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   earlier `--format json` report). Offline-friendly: inline CSS, fonts with
   local fallbacks, no JavaScript.
 
-## [2.0.3] - 2026-12-10
+## [2.0.3.0] - 2026-12-10
 
 ### Fixed
 
@@ -148,7 +148,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   breaks NTFS junction / hard-link cycles — removing a potential infinite
   recursion on cyclic trees.
 
-## [2.0.2] - 2026-12-10
+## [2.0.2.0] - 2026-12-10
 
 ### Added
 
@@ -172,13 +172,13 @@ Beta aimed at individual users — this tag is published as a GitHub
 - JSON reports: each finding carries `"baselined"`, totals gained `"new"` and
   `"baselined"` counts.
 
-## [2.0.0] - 2026-12-09
+## [2.0.0.0] - 2026-12-09
 
 ### Changed
 
 - **Rewritten in Rust.** The tool is now a single static binary with **zero
   runtime dependencies** — no Python, no pip, nothing to install alongside it.
-  Behaviour is aligned with the v1.0.1 reference implementation line by line
+  Behaviour is aligned with the v1.0.1.0 reference implementation line by line
   (verified by a 53-case port of the Python test-suite plus fixture-by-fixture
   report diffs across text / JSON / Markdown).
 - Dependencies are compile-time only (`regex`, `encoding_rs`); release builds
@@ -198,7 +198,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   suite (replaced by `tests/port_parity.rs`). The built-in frontmatter parser
   is now the only parser; the PyYAML extra is gone.
 
-## [1.0.1] - 2026-12-06
+## [1.0.1.0] - 2026-12-06
 
 ### Fixed
 
@@ -209,7 +209,7 @@ Beta aimed at individual users — this tag is published as a GitHub
 - CI: pinned the Python 3.9 matrix cell to `ubuntu-22.04`. `ubuntu-latest`
   (Ubuntu 26.04) no longer ships a Python 3.9 build since 3.9 reached EOL.
 
-## [1.0.0] - 2026-12-06
+## [1.0.0.0] - 2026-12-06
 
 ### Added
 
@@ -226,11 +226,11 @@ Beta aimed at individual users — this tag is published as a GitHub
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
-[2.2.0-beta.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.2
-[2.2.0-beta.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.1
-[2.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0
-[2.0.3]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3
-[2.0.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2
-[2.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0
-[1.0.1]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1
-[1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0
+[2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
+[2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
+[2.1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0.0
+[2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
+[2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0
+[2.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0.0
+[1.0.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1.0
+[1.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0.0

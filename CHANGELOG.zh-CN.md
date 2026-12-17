@@ -6,18 +6,18 @@
 并遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 每个发布包（二进制资产）的文件名都带版本号，
-例如 `skillguard-2.2.0-beta.2-x86_64-windows.exe`；历史发布已回溯改名。
+例如 `skillguard-2.0.2.2.Beta-x86_64-windows.exe`；历史发布已回溯改名。
 
 > English version: **[CHANGELOG.md](CHANGELOG.md)**
 
-## [2.2.0-beta.2] - 2026-12-16（预发布）
+## [2.0.2.2.Beta] - 2026-12-16（预发布）
 
 ### 变更
 
 - **双击现在打开原生 GUI 窗口**（Windows / macOS / Linux ——同一套 egui 代码，不经过终端）：拖入文件夹/文件或粘贴 `github:owner/repo`、"只查安全"开关（默认开启）、后台线程扫描，然后是红绿灯判定卡片（评分 + 等级）、白话问题解释、一键"打开 HTML 报告"和"信任此技能"。Windows 发布版为窗口子系统（无黑框控制台闪现）；CLI 命令通过 `AttachConsole` 保持终端行为。
 - **暖纸杂志风重设计，支持浅色/深色主题。** 浅色模式为默认：纸白背景、发丝级边框、衬线显示标题（内置 Noto Serif SC 子集）、克制的深琥珀点缀、柔和卡片阴影；深色模式为暖黑对应版本，可在页眉切换。所有字体以 GB2312 一级子集嵌入（UI 用 Noto Sans SC + 标题用 Noto Serif SC，约 3.2 MB，SIL OFL 1.1），系统中日韩字体仅作生僻字兜底——每台机器排版一致，不再"字体抽奖"。
 
-## [2.2.0-beta.1] - 2026-12-15（预发布）
+## [2.0.2.1.Beta] - 2026-12-15（预发布）
 
 面向个人用户的 beta——该标签以 GitHub **pre-release** 发布，不影响 `latest` 下载链接。
 
@@ -33,7 +33,7 @@
 - **`--focus security|quality|all`。** `scan` 仍报告一切（CI 行为不变），但 `report` 和双击流程默认 `security`——质量/一致性小问题（SGR/CON）不再淹没个人用户的信号。
 - **`skillguard trust <path>` / `skillguard check`。** 安装技能后立即记录指纹（内容哈希 + 已有的安全问题）；`check` 只在技能被修改**且**修改引入了新的安全问题时警告——个人安装的轻量供应链绊线。存储位于 `~/.skillguard/trust.json`（可用 `SKILLGUARD_TRUST_STORE` 覆盖）。
 
-## [2.1.0] - 2026-12-13
+## [2.1.0.0] - 2026-12-13
 
 ### 修复
 
@@ -51,7 +51,7 @@
 - **独立发布二进制。** GitHub Releases 现在提供下载即用的可执行文件（Windows x64 / Linux x64+ARM64 / macOS Intel+Apple Silicon），Windows 为 CRT 静态链接、Linux 为 musl 静态，附 `.sha256` 校验和。`Release binaries` 工作流在每次发布时自动构建并挂载。README 安装路径现在是"下载即用——什么都不用装"；从源码构建仅是贡献者脚注。
 - `--format html`：面向非开发者的自包含编辑风格 HTML 报告——评分卡（等级环 + 每技能徽章 + 严重度条）、带修复建议的问题列表，以及**趋势对比**章节（`--compare <previous-report.json>` 与早期 `--format json` 报告对比评分和问题数）。离线友好：内联 CSS、字体带本地回退、无 JavaScript。
 
-## [2.0.3] - 2026-12-10
+## [2.0.3.0] - 2026-12-10
 
 ### 修复
 
@@ -60,7 +60,7 @@
 - 自定义规则 id 现在严格校验（字母、数字、`_`、`-`）并在 `rules --format json` 中转义，封堵畸形 JSON 注入。
 - 目录发现不再下降穿过符号链接目录（与 `os.walk(followlinks=False)` 一致），并以已访问目录防护打破 NTFS junction / 硬链接循环——消除循环树上的潜在无限递归。
 
-## [2.0.2] - 2026-12-10
+## [2.0.2.0] - 2026-12-10
 
 ### 新增
 
@@ -70,11 +70,11 @@
 - CLI：`--ignore-rule <id>`、`--config`、`--no-config`、`--baseline`、`--update-baseline`；`rules` 新增 `--path` 以列出自定义规则。
 - JSON 报告：每条问题带 `"baselined"`，总计新增 `"new"` 与 `"baselined"` 计数。
 
-## [2.0.0] - 2026-12-09
+## [2.0.0.0] - 2026-12-09
 
 ### 变更
 
-- **用 Rust 重写。** 工具现在是单一静态二进制，**零运行时依赖**——不需要 Python、不需要 pip、不需要装任何东西。行为与 v1.0.1 参考实现逐行对齐（由 Python 测试套件移植的 53 个用例 + 逐 fixture 的 text / JSON / Markdown 报告 diff 验证）。
+- **用 Rust 重写。** 工具现在是单一静态二进制，**零运行时依赖**——不需要 Python、不需要 pip、不需要装任何东西。行为与 v1.0.1.0 参考实现逐行对齐（由 Python 测试套件移植的 53 个用例 + 逐 fixture 的 text / JSON / Markdown 报告 diff 验证）。
 - 依赖仅在编译期（`regex`、`encoding_rs`）；发布构建启用 LTO 并剥离符号。
 - CI 从 Python 矩阵迁移到 Rust 矩阵（ubuntu / windows / macos）。
 
@@ -87,14 +87,14 @@
 
 - Python 包（`skillguard/`）、`pyproject.toml` 和 Python 测试套件（由 `tests/port_parity.rs` 取代）。内置 frontmatter 解析器现在是唯一解析器；PyYAML 扩展不复存在。
 
-## [1.0.1] - 2026-12-06
+## [1.0.1.0] - 2026-12-06
 
 ### 修复
 
 - 内置（无 PyYAML）frontmatter 解析器会静默接受畸形的行内集合（如 `foo: [unclosed`），而 PyYAML 路径会报错。两条路径现在都抛出 `FrontmatterError`。此问题只在未安装 PyYAML 的 CI 上暴露。
 - CI：将 Python 3.9 矩阵单元固定到 `ubuntu-22.04`。Python 3.9 到达 EOL 后，`ubuntu-latest`（Ubuntu 26.04）不再附带 Python 3.9 构建。
 
-## [1.0.0] - 2026-12-06
+## [1.0.0.0] - 2026-12-06
 
 ### 新增
 
@@ -111,11 +111,11 @@
 - 占位符感知的凭据检测与测试路径降级，减少误报。
 - 67 个单元测试覆盖解析器、各规则族、评分、渲染和 CLI。
 
-[2.2.0-beta.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.2
-[2.2.0-beta.1]: https://github.com/shmilycore/skillguard/releases/tag/v2.2.0-beta.1
-[2.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0
-[2.0.3]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3
-[2.0.2]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2
-[2.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0
-[1.0.1]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1
-[1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0
+[2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
+[2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
+[2.1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0.0
+[2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
+[2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0
+[2.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0.0
+[1.0.1.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.1.0
+[1.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v1.0.0.0

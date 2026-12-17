@@ -55,3 +55,6 @@ Thumbs.db
 assets/_*.png
 skillguard-report.html
 tmp-verify/
+
+tmp-m-*/
+tmp-migrate*/

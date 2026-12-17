@@ -6,10 +6,10 @@
 
 | Version | Supported |
 |---------|-----------|
-| 2.2.x   | ✅ (beta)  |
-| 2.1.x   | ✅        |
-| 2.0.x   | ✅        |
-| 1.0.x   | ❌ (EOL — Python implementation, superseded by 2.x) |
+| 2.0.2.x.Beta | ✅ (beta) |
+| 2.1.0.0 | ✅ |
+| 2.0.3.0 / 2.0.2.0 / 2.0.0.0 | ✅ |
+| 1.0.x.0 | ❌ (EOL — Python implementation, superseded by 2.x.x.0) |
 
 ## What counts as a security issue
 
