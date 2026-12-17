@@ -78,7 +78,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   supply-chain tripwire for personal installs. Store lives in
   `~/.skillguard/trust.json` (override with `SKILLGUARD_TRUST_STORE`).
 
-## [2.1.0.0] - 2026-12-13
+## [2.0.10.0] - 2026-12-13
 
 ### Fixed
 
@@ -228,7 +228,7 @@ Beta aimed at individual users — this tag is published as a GitHub
 
 [2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
 [2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
-[2.1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0.0
+[2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0
 [2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
 [2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0
 [2.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0.0

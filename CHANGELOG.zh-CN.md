@@ -33,7 +33,7 @@
 - **`--focus security|quality|all`。** `scan` 仍报告一切（CI 行为不变），但 `report` 和双击流程默认 `security`——质量/一致性小问题（SGR/CON）不再淹没个人用户的信号。
 - **`skillguard trust <path>` / `skillguard check`。** 安装技能后立即记录指纹（内容哈希 + 已有的安全问题）；`check` 只在技能被修改**且**修改引入了新的安全问题时警告——个人安装的轻量供应链绊线。存储位于 `~/.skillguard/trust.json`（可用 `SKILLGUARD_TRUST_STORE` 覆盖）。
 
-## [2.1.0.0] - 2026-12-13
+## [2.0.10.0] - 2026-12-13
 
 ### 修复
 
@@ -113,7 +113,7 @@
 
 [2.0.2.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.2.Beta
 [2.0.2.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.1.Beta
-[2.1.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.1.0.0
+[2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0
 [2.0.3.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.3.0
 [2.0.2.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.2.0
 [2.0.0.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.0.0
