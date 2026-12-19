@@ -11,6 +11,119 @@ releases were renamed retroactively.
 
 > 中文版见 **[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)**.
 
+## [Unreleased]
+
+## [2.0.20.3.Beta] - 2026-12-19 (pre-release)
+
+### Changed
+
+- **GUI rebuilt as a neutral, opaque interface.** The native window keeps the
+  system title bar (native minimize / maximize / close buttons) and gets
+  rounded corners and a system drop shadow on Windows 11; the window is no
+  longer transparent, depth comes only from surface steps and hairlines, and
+  the desktop no longer shows through. One graphite neutral ramp, three text
+  roles and a single accent blue (used only for switches, focus rings and the
+  worst skill's score bar); the traffic-light verdict card is the only
+  high-saturation element on screen, and severity in the finding list uses
+  muted semantic colours. The sidebar has Scan Report / High Risk / Low Risk /
+  Statistics / History, plus a Reference section (Rule Library / Settings).
+  The report page is a verdict card (traffic light, one-line conclusion,
+  score, one mini-signal row per skill) + a segmented filter + a single list
+  card with hairline rows; rows expand to show the plain-language
+  explanation, snippet, remediation and rule id; search, sort (by severity /
+  file / rule) and HTML export live in the top bar. Statistics is four number
+  cards + a severity distribution bar chart + per-skill score bars; history
+  rows carry a mini signal and one-click re-scan; the rule library lists the
+  16 built-in rules; settings has three rows (theme / security-only / about).
+  The scan page is a two-column layout with a sample report preview on the
+  right, and empty states are left-aligned. Icons are one set at 18 px, 1.5
+  stroke, in the text colour. The embedded font is MiSans (Regular and Bold,
+  embedded unmodified, ~16 MB) with system CJK fonts as a fallback for rare
+  glyphs. The redesign followed the unslop process (CC BY 4.0, Damir
+  Sokolovsky / @heydamir).
+- GUI mode on Windows no longer leaves a terminal window behind the app
+  window: the console is detached at startup.
+- **Transitions throughout the GUI.** Every state change is now explained by
+  motion on one easing curve (`cubic-bezier(0.22, 1, 0.36, 1)`) and three
+  durations: the window fades in once at start-up; each page's blocks fade in
+  while rising a few pixels, staggered (at most six steps); a new result or a
+  different filter / sort re-enters the list, and the rows added by "加载更多"
+  enter after the ones already there; a row's detail opens inside the row
+  while the rows below slide away; the sidebar selection is one pill that
+  slides to the picked row; the filter and theme segments are one pill that
+  slides; the sort menu fades in while it rises and its chevron turns over;
+  buttons, rows, menu options, toggles and the search field fade their hover /
+  press / focus states, and a pressed control shrinks slightly; light and dark
+  cross-fade; the verdict lamp and score, the sidebar counts and the
+  statistics figures move to their new values and the statistics bars grow
+  from zero; toasts fade in and out. Nothing loops or bounces.
+  `SKILLGUARD_GUI_SLOWMO=<factor>` stretches every duration, to inspect a
+  transition frame by frame.
+- **The GUI toolkit is now eframe / egui 0.38.1** (was 0.27.2), on winit 0.30.
+  The renderer stays `glow` (0.38 switched its default to `wgpu`, so the
+  default features are off and `glow` is named explicitly) and the minimum
+  Rust version is 1.95. The interface is unchanged: the scroll-area edge fade,
+  kinetic scrolling and hover fade-in that egui gained since 0.27 are switched
+  off, so the transitions keep the one curve and three durations above; text
+  is now shaped by the new backend, so glyphs and hairlines are slightly
+  crisper.
+
+### Fixed
+
+- **White-on-white title bar.** With a transparent window and a blurred
+  desktop the title bar was treated as transparent too, so the title text and
+  the minimize / maximize / close buttons took their colours from the system
+  theme and were nearly invisible on a light background. The window is opaque
+  now and the caption colour and text colour follow the interface theme
+  (light `#fafafa` / `#171717`, dark `#141514` / `#ededed`), so the title and
+  the buttons are legible in both themes.
+- The scroll area measures the page height from the top of the content
+  instead of from the cursor, so the scan page no longer shows a stray
+  scrollbar after a text field moves the cursor.
+- Row text is elided against the width of the code column actually drawn, so
+  it no longer overlaps the file location on the right.
+- A target with no skills no longer gets a "safe to install" verdict; it now
+  says that no skill was found.
+- **Sort menu hidden behind the page body.** The menu hangs below the top
+  bar but was painted before the scroll area, so the cards drew over it and
+  only its top and bottom edges showed once the page was scrolled. It is
+  painted last now, on top of the page.
+- The sort button's label and chevron sit as one centred pair with the same
+  padding on both sides, the button keeps the width of its widest label (the
+  top bar no longer shifts when the sort order changes), and the menu's
+  options line up with the label.
+- The local-time helper `days_from_civil` is only used by the Windows clock
+  path, so it was dead code on Linux and macOS and `cargo clippy --
+  -D warnings` (the CI lint job runs it on Ubuntu) failed there. It is
+  compiled on Windows only now; the Linux x86_64 and ARM64 targets lint
+  clean.
+- **A second white pill flashed in the sidebar while the selection slid.**
+  Every semi-transparent colour was built with `Color32::from_rgba_unmultiplied`,
+  which premultiplies in linear light, while the painter blends on
+  gamma-encoded values — so a light fill at partial alpha came out brighter
+  than both the fill and the surface under it. On the light theme a row's
+  hover fill turned pure white as it faded in or out, which read as a second
+  pill popping onto the clicked row and lingering on the row the pointer had
+  just left. `with_alpha` now premultiplies in gamma space and `faded` scales
+  a premultiplied colour as a whole, so every fade is a plain blend.
+- **The sidebar pill flew back to the first row on the scan page.** With no
+  row selected its position target fell back to the first row, so it slid
+  there while fading out and slid in again from there on the next pick. It
+  now stays where it was while hidden and reappears on the row that is
+  picked.
+- Hover and the other on/off states now leave on the mirror of the curve they
+  enter on; the eased ramp was read backwards on the way out, so a hover fill
+  lingered and then dropped off abruptly.
+- **The macOS build no longer fails on current stable Rust.** `eframe 0.27`
+  pulled `objc2 0.4.1` and `objc2 0.3.0-beta.3.patch-leaks.3` in through
+  `winit`, `glutin` and `accesskit_macos`, and rustc 1.100 rejects both
+  (`E0277` in the `Iterator` forwarding impls for `Ivar`). They were pinned by
+  `eframe 0.27` and could not be upgraded on their own, so the toolkit is
+  upgraded instead: eframe / egui 0.38.1 bring `objc2 0.5.3` and `0.6.5`,
+  which compile on rustc 1.100. The patched copies under `vendor/` and the
+  `[patch.crates-io]` section are gone. `cargo check` and `cargo clippy --
+  -D warnings` pass for `aarch64-apple-darwin` and `x86_64-apple-darwin`.
+
 ## [2.0.20.2.Beta] - 2026-12-16 (pre-release)
 
 ### Changed
@@ -119,7 +232,7 @@ Beta aimed at individual users — this tag is published as a GitHub
   version info included). `build.rs` locates `rc.exe` from the Windows SDK
   without registry access.
 - **Standalone release binaries.** GitHub Releases now ship download-and-run
-  executables (Windows x64 / Linux x64+ARM64 / macOS Intel+Apple Silicon),
+  executables (Windows x64 / Linux x64+ARM64 / macOS Intel+ARM64),
   CRT-static on Windows and musl-static on Linux, with `.sha256` checksums.
   A `Release binaries` workflow builds and attaches them automatically on
   every release. The README install path is now "download and run — nothing

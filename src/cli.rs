@@ -881,6 +881,16 @@ pub fn open_in_browser(path: &Path) {
     let _ = std::process::Command::new("xdg-open").arg(&s).spawn();
 }
 
+/// Open a URL with the platform's default browser (best-effort).
+pub fn open_url(url: &str) {
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("explorer").arg(url).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
 // ---------------------------------------------------------------------------
 // `trust` / `check` — install-time fingerprints, later change detection
 // ---------------------------------------------------------------------------

@@ -61,9 +61,9 @@
 
    | 平台 | 文件 |
    |------|------|
-   | Windows x64 | `skillguard-2.0.20.2.Beta-x86_64-windows.exe` |
-   | Linux x64 / ARM64 | `skillguard-2.0.20.2.Beta-x86_64-linux` / `skillguard-2.0.20.2.Beta-aarch64-linux` |
-   | macOS Intel / Apple 芯片 | `skillguard-2.0.20.2.Beta-x86_64-macos` / `skillguard-2.0.20.2.Beta-aarch64-macos` |
+   | Windows x64 | `skillguard-2.0.20.3.Beta-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-2.0.20.3.Beta-x86_64-linux` / `skillguard-2.0.20.3.Beta-aarch64-linux` |
+   | macOS Intel / ARM64 | `skillguard-2.0.20.3.Beta-x86_64-macos` / `skillguard-2.0.20.3.Beta-aarch64-macos` |
 
    包名统一带版本号（如 `skillguard-2.0.2.0-…`），按需把版本号换成你要的版本。
 
@@ -71,18 +71,18 @@
 
    ```powershell
    # Windows（PowerShell）—— 下载并扫描，一步到位
-   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-windows.exe -OutFile skillguard.exe
+   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.20.3.Beta/skillguard-2.0.20.3.Beta-x86_64-windows.exe -OutFile skillguard.exe
    .\skillguard.exe scan path\to\skill
    ```
 
    ```bash
    # Linux / macOS
-   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-linux
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.20.3.Beta/skillguard-2.0.20.3.Beta-x86_64-linux
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```
 
-或者直接**双击 `skillguard.exe`**（Windows / macOS / Linux）：打开原生应用窗口（暖纸杂志风，支持浅色 / 深色模式，内置思源字体）——拖入文件夹或技能文件（或粘贴 `github:owner/repo` 地址），点「开始扫描」，红绿灯判定卡片 + 自动出易读的 HTML 报告。全程不碰终端。
+或者直接**双击 `skillguard.exe`**（Windows / macOS / Linux）：打开原生应用窗口（中性不透明界面：侧边栏 + 红绿灯判定卡 + 可展开的问题列表，支持浅色 / 深色模式，内置 MiSans 字体）——拖入文件夹或技能文件（或粘贴 `github:owner/repo` 地址），点「开始扫描」，逐条查看问题，并可导出可离线打开的 HTML 报告。全程不碰终端。
 
 <details>
 <summary>Windows 弹出 SmartScreen 警告？</summary>
@@ -315,3 +315,9 @@ skillguard/
 ## 许可证
 
 [MIT](LICENSE)。与 Anthropic、OpenAI 及任何智能体厂商无关。"Agent Skills" / "SKILL.md" 指社区开放格式。
+
+## 致谢
+
+- 界面字体：MiSans（常规体 / 粗体，小米）——原样嵌入，依《MiSans 字体知识产权许可协议》授权，见 [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt)。
+- 开放的 Agent Skills / `SKILL.md` 规范及其众多实现。
+- 2026 年关于 LLM 智能体技能凭据泄漏的研究，促成了跨模态检查。

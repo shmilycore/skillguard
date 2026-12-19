@@ -68,9 +68,9 @@ single self-contained executable per platform.
 
    | Platform | Asset |
    |----------|-------|
-   | Windows x64 | `skillguard-2.0.20.2.Beta-x86_64-windows.exe` |
-   | Linux x64 / ARM64 | `skillguard-2.0.20.2.Beta-x86_64-linux` / `skillguard-2.0.20.2.Beta-aarch64-linux` |
-   | macOS Intel / Apple Silicon | `skillguard-2.0.20.2.Beta-x86_64-macos` / `skillguard-2.0.20.2.Beta-aarch64-macos` |
+   | Windows x64 | `skillguard-2.0.20.3.Beta-x86_64-windows.exe` |
+   | Linux x64 / ARM64 | `skillguard-2.0.20.3.Beta-x86_64-linux` / `skillguard-2.0.20.3.Beta-aarch64-linux` |
+   | macOS Intel / ARM64 | `skillguard-2.0.20.3.Beta-x86_64-macos` / `skillguard-2.0.20.3.Beta-aarch64-macos` |
 
    Package names always embed the version (e.g. `skillguard-2.0.2.0-…`);
    replace the version with the release you want.
@@ -79,21 +79,22 @@ single self-contained executable per platform.
 
    ```powershell
    # Windows (PowerShell) — download and scan in one go
-   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-windows.exe -OutFile skillguard.exe
+   iwr https://github.com/shmilycore/skillguard/releases/download/v2.0.20.3.Beta/skillguard-2.0.20.3.Beta-x86_64-windows.exe -OutFile skillguard.exe
    .\skillguard.exe scan path\to\skill
    ```
 
    ```bash
    # Linux / macOS
-   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.20.2.Beta/skillguard-2.0.20.2.Beta-x86_64-linux
+   curl -fsSL -o skillguard https://github.com/shmilycore/skillguard/releases/download/v2.0.20.3.Beta/skillguard-2.0.20.3.Beta-x86_64-linux
    chmod +x skillguard
    ./skillguard scan path/to/skill
    ```
 
 Or just **double-click `skillguard.exe`** (Windows / macOS / Linux): a native
-app window opens — warm-paper magazine design with light and dark themes,
-embedded Noto fonts; drop in a folder or file (or paste a `github:owner/repo`
-address), hit scan, and get the traffic-light verdict card with a friendly
+app window opens — a neutral, opaque interface with a sidebar, a traffic-light
+verdict card and an expandable finding list, light/dark themes and the
+embedded MiSans font; drop in a folder or file (or paste a `github:owner/repo`
+address), hit scan, browse the findings, and export a friendly self-contained
 HTML report. No terminal involved.
 
 <details>
@@ -367,7 +368,7 @@ skillguard/
 
 ## Acknowledgements
 
-- GUI fonts: [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) & [Noto Serif SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC) — SIL OFL 1.1, embedded as GB2312 subsets.
+- GUI fonts: MiSans (Regular and Bold) by Xiaomi — embedded unmodified under the MiSans Font Intellectual Property License Agreement, see [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt).
 
 - The open Agent Skills / `SKILL.md` specification and its many implementations.
 - The 2026 research on credential leakage in LLM agent skills, which motivated the cross-modal checks.
