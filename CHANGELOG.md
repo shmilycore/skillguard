@@ -339,6 +339,7 @@ Beta aimed at individual users — this tag is published as a GitHub
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
+[2.0.20.3.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.3.Beta
 [2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
 [2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta
 [2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0

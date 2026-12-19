@@ -136,6 +136,7 @@
 - 占位符感知的凭据检测与测试路径降级，减少误报。
 - 67 个单元测试覆盖解析器、各规则族、评分、渲染和 CLI。
 
+[2.0.20.3.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.3.Beta
 [2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
 [2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta
 [2.0.10.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.10.0
