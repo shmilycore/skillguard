@@ -13,6 +13,27 @@ releases were renamed retroactively.
 
 ## [Unreleased]
 
+## [2.0.20.0] - 2026-12-31
+
+First stable release of the 2.0.20 line — it consolidates the three betas
+below (2.0.20.1.Beta – 2.0.20.3.Beta) into one stable build.
+
+### Highlights
+
+- **Native GUI window.** Double-click opens a neutral, opaque interface —
+  sidebar navigation, traffic-light verdict card, expandable finding list,
+  light / dark themes, embedded MiSans font and transitions throughout.
+  One egui code path for Windows, macOS and Linux.
+- **Remote scanning** with `skillguard scan github:owner/repo`, a
+  plain-language verdict and explanation for every finding, and
+  `skillguard trust` / `check` fingerprints.
+- **eframe / egui 0.38.1** — the macOS build compiles again on current
+  stable Rust (the objc2 blocker is gone).
+- **Security fixes** — the symlink escape is closed and the emoji / CJK
+  crash in `split_lines_py` is fixed.
+
+See the Beta entries below for the full detail.
+
 ## [2.0.20.3.Beta] - 2026-12-19 (pre-release)
 
 ### Changed
@@ -339,6 +360,7 @@ Beta aimed at individual users — this tag is published as a GitHub
 - Placeholder-aware credential detection and test-path downgrades to reduce false positives.
 - 67 unit tests covering the parser, every rule family, scoring, rendering and the CLI.
 
+[2.0.20.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.0
 [2.0.20.3.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.3.Beta
 [2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
 [2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta

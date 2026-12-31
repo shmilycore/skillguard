@@ -2589,7 +2589,7 @@ checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "skillguard"
-version = "2.2.0-beta.3"
+version = "2.2.0"
 dependencies = [
  "eframe",
  "encoding_rs",

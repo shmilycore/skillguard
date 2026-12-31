@@ -12,6 +12,19 @@
 
 ## [Unreleased]
 
+## [2.0.20.0] - 2026-12-31
+
+2.0.20 版本线的首个正式版 —— 把下面三个 Beta（2.0.20.1.Beta – 2.0.20.3.Beta）合并为一个稳定版本。
+
+### 亮点
+
+- **原生 GUI 窗口。** 双击打开中性不透明的界面：侧边栏导航、红绿灯判定卡、可展开的问题列表、浅色 / 深色主题、内置 MiSans 字体与全界面过渡动画；Windows / macOS / Linux 共用同一套 egui 代码。
+- **远程扫描**：`skillguard scan github:owner/repo`；每条问题都带白话结论与解释；`skillguard trust` / `check` 指纹防变卦。
+- **eframe / egui 0.38.1** —— macOS 在当前 stable Rust 下恢复可编译（objc2 阻塞已消失）。
+- **安全修复** —— 封堵符号链接逃逸，修复 `split_lines_py` 在 emoji / 中文内容上的崩溃。
+
+完整细节见下方各 Beta 条目。
+
 ## [2.0.20.3.Beta] - 2026-12-19（预发布）
 
 ### 变更
@@ -136,6 +149,7 @@
 - 占位符感知的凭据检测与测试路径降级，减少误报。
 - 67 个单元测试覆盖解析器、各规则族、评分、渲染和 CLI。
 
+[2.0.20.0]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.0
 [2.0.20.3.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.3.Beta
 [2.0.20.2.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.2.Beta
 [2.0.20.1.Beta]: https://github.com/shmilycore/skillguard/releases/tag/v2.0.20.1.Beta
